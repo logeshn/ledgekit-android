@@ -122,6 +122,8 @@ internal fun GpsOdometerTabContent(
     savedTrips: List<GpsTripRecord>,
     onStartOrPause: () -> Unit,
     onEndAndSave: () -> Unit,
+    onStopWithoutSaving: () -> Unit,
+    onStartNewTrip: () -> Unit,
     onSetOdometer: (Double) -> Unit,
     onLoadTripToCalc: (GpsTripRecord) -> Unit
 ) {
@@ -418,6 +420,42 @@ internal fun GpsOdometerTabContent(
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
+                        }
+                    }
+
+                    if (gpsState.status != GpsTrackingStatus.IDLE) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onStopWithoutSaving,
+                                shape = LedgeKitButtonShape,
+                                colors = ledgeKitOutlinedButtonColors(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                            ) {
+                                Text(
+                                    text = "Stop (don't save)",
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onStartNewTrip,
+                                shape = LedgeKitButtonShape,
+                                colors = ledgeKitOutlinedButtonColors(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                            ) {
+                                Text(
+                                    text = "Start new trip",
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                 }

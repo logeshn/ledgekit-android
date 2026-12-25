@@ -18,11 +18,14 @@ class GpsOdometerStoreTest {
     }
 
     @Test
-    fun shouldAcceptGpsStep_filtersJitterPoorAccuracyAndSpikes() {
-        assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.001, 5f)) // 1 m drift
-        assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.05, 85f)) // poor GPS fix
+    fun shouldAcceptGpsStep_filtersJitterPoorAccuracyStationaryAndSpikes() {
+        assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.005, 8f)) // 5 m drift
+        assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.010, 18f)) // < 0.75 * 18m = 13.5m noise floor
+        assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.05, 30f)) // > 20m accuracy gate
+        assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.010, 8f, reportedSpeedMps = 0.2f)) // stationary creep
+        assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.20, 8f, elapsedDeltaSec = 1.0)) // 720 km/h spike
         assertFalse(GpsOdometerStore.shouldAcceptGpsStep(3.2, 6f)) // teleport spike
-        assertTrue(GpsOdometerStore.shouldAcceptGpsStep(0.025, 8f)) // valid 25 m step
+        assertTrue(GpsOdometerStore.shouldAcceptGpsStep(0.025, 10f, elapsedDeltaSec = 2.0, reportedSpeedMps = 12f))
     }
 
     @Test

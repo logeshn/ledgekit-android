@@ -60,21 +60,16 @@ import java.util.Date
 import com.ledgekit.app.ui.components.formatINR
 import java.util.Locale
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
-import android.os.Looper
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.ui.draw.clip
 import androidx.core.content.ContextCompat
 import com.ledgekit.app.data.GpsOdometerStore
 import com.ledgekit.app.data.GpsTripRecord
-import kotlinx.coroutines.delay
-import kotlin.math.max
+import com.ledgekit.app.service.GpsServiceStatus
+import com.ledgekit.app.service.GpsTrackingService
 
 private enum class OdoScanTarget {
     START_ODO,
@@ -127,10 +122,31 @@ fun MileageCalculatorScreen(
         mutableStateOf(String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context)))
     }
     var completedGpsTrip by remember { mutableStateOf<GpsTripRecord?>(null) }
-    var gpsState by remember {
-        mutableStateOf(GpsLiveUiState(hasLocationPermission = hasGpsLocationPermission(context)))
+    var hasGpsPermission by remember { mutableStateOf(hasGpsLocationPermission(context)) }
+    val serviceSnap by GpsTrackingService.snapshot.collectAsState()
+    val gpsState = remember(serviceSnap, hasGpsPermission) {
+        GpsLiveUiState(
+            status = when (serviceSnap.status) {
+                GpsServiceStatus.IDLE -> GpsTrackingStatus.IDLE
+                GpsServiceStatus.RUNNING -> GpsTrackingStatus.RUNNING
+                GpsServiceStatus.PAUSED -> GpsTrackingStatus.PAUSED
+            },
+            currentSpeedKmh = serviceSnap.currentSpeedKmh,
+            maxSpeedKmh = serviceSnap.maxSpeedKmh,
+            tripKm = serviceSnap.tripKm,
+            elapsedSec = serviceSnap.elapsedSec,
+            accuracyMeters = serviceSnap.accuracyMeters,
+            hasLocationPermission = hasGpsPermission,
+            startOdoKm = serviceSnap.startOdoKm,
+            startTimeMillis = serviceSnap.startTimeMillis,
+            startLat = serviceSnap.startLat,
+            startLng = serviceSnap.startLng,
+            endLat = serviceSnap.endLat,
+            endLng = serviceSnap.endLng,
+            speedHistory = serviceSnap.speedHistory,
+            mileageHistory = serviceSnap.mileageHistory
+        )
     }
-    var lastGpsLocation by remember { mutableStateOf<Location?>(null) }
     LaunchedEffect(Unit) {
         showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "mileage_calculator")
         val loadedProfiles = MileageStore.loadVehicleProfilesSuspend(context)
@@ -168,52 +184,36 @@ fun MileageCalculatorScreen(
         summary.entriesWithMetrics.firstOrNull { it.entry.odometerKm > 0.0 }?.entry?.odometerKm
     }
 
-    fun startGpsTripNow() {
-        val now = System.currentTimeMillis()
-        gpsState = if (gpsState.status == GpsTrackingStatus.PAUSED) {
-            gpsState.copy(status = GpsTrackingStatus.RUNNING, hasLocationPermission = true)
-        } else {
-            lastGpsLocation = null
-            gpsState.copy(
-                status = GpsTrackingStatus.RUNNING,
-                hasLocationPermission = true,
-                currentSpeedKmh = 0.0,
-                maxSpeedKmh = 0.0,
-                tripKm = 0.0,
-                elapsedSec = 0L,
-                startOdoKm = gpsBaseOdometerKm,
-                startTimeMillis = now,
-                startLat = null,
-                startLng = null,
-                endLat = null,
-                endLng = null,
-                speedHistory = listOf(0.0, 0.0, 0.0, 0.0, 0.0),
-                mileageHistory = List(5) { gpsBaselineKmPerL }
-            )
-        }
+    fun startGpsTripNow(forceNew: Boolean = false) {
+        GpsTrackingService.startOrResume(
+            context = context,
+            vehicleName = selectedVehicle,
+            baseOdoKm = gpsBaseOdometerKm,
+            baselineKmPerL = gpsBaselineKmPerL,
+            fuelUsedLiters = gpsFuelUsedInput.toDoubleOrNull()?.takeIf { it > 0.0 },
+            forceNew = forceNew
+        )
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        gpsState = gpsState.copy(hasLocationPermission = granted)
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        hasGpsPermission = granted
         if (granted) {
-            startGpsTripNow()
+            startGpsTripNow(forceNew = false)
         } else {
-            Toast.makeText(context, "Location permission is required for GPS tracking", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, "Precise location permission is required for accurate GPS tracking", Toast.LENGTH_LONG).show()
         }
     }
 
     fun toggleGpsStartOrPause() {
         when (gpsState.status) {
-            GpsTrackingStatus.RUNNING -> {
-                gpsState = gpsState.copy(status = GpsTrackingStatus.PAUSED, currentSpeedKmh = 0.0)
-            }
+            GpsTrackingStatus.RUNNING -> GpsTrackingService.pause(context)
             GpsTrackingStatus.PAUSED, GpsTrackingStatus.IDLE -> {
                 if (hasGpsLocationPermission(context)) {
-                    startGpsTripNow()
+                    hasGpsPermission = true
+                    startGpsTripNow(forceNew = false)
                 } else {
                     locationPermissionLauncher.launch(
                         arrayOf(
@@ -223,6 +223,26 @@ fun MileageCalculatorScreen(
                     )
                 }
             }
+        }
+    }
+
+    fun stopGpsWithoutSaving() {
+        GpsTrackingService.stopAndReset(context)
+        Toast.makeText(context, "Trip stopped (not saved)", Toast.LENGTH_SHORT).show()
+    }
+
+    fun startNewGpsTrip() {
+        if (hasGpsLocationPermission(context)) {
+            hasGpsPermission = true
+            startGpsTripNow(forceNew = true)
+            Toast.makeText(context, "Started new GPS trip", Toast.LENGTH_SHORT).show()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
         }
     }
 
@@ -267,81 +287,7 @@ fun MileageCalculatorScreen(
         GpsOdometerStore.setOdometerKm(context, selectedVehicle, endOdo)
         gpsBaseOdometerKm = endOdo
         completedGpsTrip = record
-        lastGpsLocation = null
-        gpsState = GpsLiveUiState(hasLocationPermission = hasGpsLocationPermission(context))
-    }
-
-    LaunchedEffect(gpsState.status) {
-        while (gpsState.status == GpsTrackingStatus.RUNNING) {
-            delay(1000L)
-            gpsState = gpsState.copy(elapsedSec = gpsState.elapsedSec + 1L)
-        }
-    }
-
-    DisposableEffect(gpsState.status, gpsState.hasLocationPermission, selectedVehicle, gpsBaselineKmPerL) {
-        if (gpsState.status != GpsTrackingStatus.RUNNING || !hasGpsLocationPermission(context)) {
-            onDispose { }
-        } else {
-            val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            val isCar = selectedVehicle.contains("car", ignoreCase = true)
-            val ecoMin = if (isCar) 55.0 else 38.0
-            val ecoMax = if (isCar) 85.0 else 62.0
-            val listener = object : LocationListener {
-                override fun onLocationChanged(location: Location) {
-                    val prev = lastGpsLocation
-                    var addedKm = 0.0
-                    if (prev != null) {
-                        val step = GpsOdometerStore.haversineKm(
-                            prev.latitude,
-                            prev.longitude,
-                            location.latitude,
-                            location.longitude
-                        )
-                        if (GpsOdometerStore.shouldAcceptGpsStep(step, location.accuracy)) {
-                            addedKm = step
-                            lastGpsLocation = location
-                        }
-                    } else if (location.accuracy <= 60f) {
-                        lastGpsLocation = location
-                    }
-
-                    val speedKmh = if (location.hasSpeed()) {
-                        (location.speed * 3.6).coerceIn(0.0, 220.0)
-                    } else {
-                        gpsState.currentSpeedKmh
-                    }
-                    val nextTripKm = gpsState.tripKm + addedKm
-                    val parsedFuel = gpsFuelUsedInput.toDoubleOrNull()?.takeIf { it > 0.0 }
-                    val reading = GpsOdometerStore.computeLiveMileage(
-                        tripKm = nextTripKm,
-                        fuelLiters = parsedFuel,
-                        currentSpeedKmh = speedKmh,
-                        baselineKmPerL = gpsBaselineKmPerL,
-                        ecoMinKmh = ecoMin,
-                        ecoMaxKmh = ecoMax,
-                        isTrackingActive = true
-                    )
-                    val nextSpeedHist = (gpsState.speedHistory + speedKmh).takeLast(24)
-                    val nextMileageHist = (gpsState.mileageHistory + (reading.kmPerL ?: gpsBaselineKmPerL)).takeLast(24)
-                    gpsState = gpsState.copy(
-                        currentSpeedKmh = speedKmh,
-                        maxSpeedKmh = max(gpsState.maxSpeedKmh, speedKmh),
-                        tripKm = nextTripKm,
-                        accuracyMeters = location.accuracy,
-                        startLat = gpsState.startLat ?: location.latitude,
-                        startLng = gpsState.startLng ?: location.longitude,
-                        endLat = location.latitude,
-                        endLng = location.longitude,
-                        speedHistory = nextSpeedHist,
-                        mileageHistory = nextMileageHist
-                    )
-                }
-            }
-            registerGpsLocationUpdates(context, locationManager, listener)
-            onDispose {
-                runCatching { locationManager?.removeUpdates(listener) }
-            }
-        }
+        GpsTrackingService.stopAndReset(context)
     }
 
     // Quick Calculator state
@@ -1430,12 +1376,12 @@ fun MileageCalculatorScreen(
                     savedTrips = savedGpsTrips,
                     onStartOrPause = { toggleGpsStartOrPause() },
                     onEndAndSave = { finishAndSaveGpsTrip() },
+                    onStopWithoutSaving = { stopGpsWithoutSaving() },
+                    onStartNewTrip = { startNewGpsTrip() },
                     onSetOdometer = { newOdo ->
                         GpsOdometerStore.setOdometerKm(context, selectedVehicle, newOdo)
                         gpsBaseOdometerKm = newOdo
-                        if (gpsState.status != GpsTrackingStatus.IDLE) {
-                            gpsState = gpsState.copy(startOdoKm = newOdo)
-                        }
+                        GpsTrackingService.updateStartOdoIfActive(newOdo)
                         Toast.makeText(
                             context,
                             "Odometer set to ${Money.formatNumber(newOdo)} km",
@@ -1535,44 +1481,9 @@ fun MileageCalculatorScreen(
     }
 }
 
-private fun hasGpsLocationPermission(context: Context): Boolean {
-    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+private fun hasGpsLocationPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
         PackageManager.PERMISSION_GRANTED
-    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
-    return fine || coarse
-}
-
-@SuppressLint("MissingPermission")
-private fun registerGpsLocationUpdates(
-    context: Context,
-    locationManager: LocationManager?,
-    listener: LocationListener
-) {
-    if (locationManager == null || !hasGpsLocationPermission(context)) return
-    runCatching {
-        if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-            locationManager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER,
-                1000L,
-                2f,
-                listener,
-                Looper.getMainLooper()
-            )
-        }
-    }
-    runCatching {
-        if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-            locationManager.requestLocationUpdates(
-                LocationManager.NETWORK_PROVIDER,
-                2000L,
-                5f,
-                listener,
-                Looper.getMainLooper()
-            )
-        }
-    }
-}
 
 private fun formatKm(km: Double): String = Money.formatNumber(km, maxDecimals = 2, grouped = true)
 

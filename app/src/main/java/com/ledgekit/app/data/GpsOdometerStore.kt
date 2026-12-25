@@ -47,9 +47,12 @@ object GpsOdometerStore {
     private const val MAX_SAVED_TRIPS = 60
 
     private const val EARTH_RADIUS_KM = 6371.0
-    private const val MIN_STEP_KM = 0.004
+    private const val MIN_STEP_KM = 0.008
     private const val MAX_STEP_KM = 1.5
-    private const val MAX_ACCEPTABLE_ACCURACY_M = 60f
+    internal const val MAX_ACCEPTABLE_ACCURACY_M = 20f
+    private const val MAX_PLAUSIBLE_SPEED_KMH = 180.0
+    private const val MIN_MOVING_SPEED_MPS = 0.8f
+    private const val STATIONARY_OVERRIDE_STEP_KM = 0.012
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -154,10 +157,29 @@ object GpsOdometerStore {
         return EARTH_RADIUS_KM * c
     }
 
-    /** Filters GPS drift (< 4 m), bad fixes (> 60 m accuracy), and teleport spikes (> 1.5 km per update). */
-    fun shouldAcceptGpsStep(stepKm: Double, accuracyMeters: Float): Boolean {
-        if (accuracyMeters > MAX_ACCEPTABLE_ACCURACY_M) return false
-        return stepKm in MIN_STEP_KM..MAX_STEP_KM
+    /**
+     * Filters GPS drift, noisy fixes (> 20 m accuracy), stationary creep, and teleport spikes.
+     * Requires step >= max(8 m, 0.75 * accuracy) so scatter inside the error circle is never summed.
+     */
+    fun shouldAcceptGpsStep(
+        stepKm: Double,
+        accuracyMeters: Float,
+        elapsedDeltaSec: Double? = null,
+        reportedSpeedMps: Float? = null
+    ): Boolean {
+        if (!stepKm.isFinite() || !accuracyMeters.isFinite()) return false
+        if (accuracyMeters <= 0f || accuracyMeters > MAX_ACCEPTABLE_ACCURACY_M) return false
+        val dynamicMinKm = kotlin.math.max(MIN_STEP_KM, (accuracyMeters * 0.75) / 1000.0)
+        if (stepKm < dynamicMinKm || stepKm > MAX_STEP_KM) return false
+        if (reportedSpeedMps != null && reportedSpeedMps < MIN_MOVING_SPEED_MPS && stepKm < STATIONARY_OVERRIDE_STEP_KM) {
+            return false
+        }
+        if (elapsedDeltaSec != null) {
+            if (elapsedDeltaSec <= 0.0) return false
+            val impliedKmh = (stepKm / elapsedDeltaSec) * 3600.0
+            if (impliedKmh > MAX_PLAUSIBLE_SPEED_KMH) return false
+        }
+        return true
     }
 
     /**
