@@ -67,6 +67,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
@@ -411,24 +413,39 @@ private fun HeroMiniStatCard(
 @Composable
 internal fun ExpectedReserveHeroBanner(
     summary: ReserveLabSummary,
-    currencySymbol: String,
     liveOdoInput: String,
     onLiveOdoChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val liveOdo = liveOdoInput.toDoubleOrNull()
-    val kmLeftMid = if (liveOdo != null && summary.expectedReserveOdo != null) {
-        (summary.expectedReserveOdo - liveOdo).roundToInt()
-    } else null
-    val kmLeftLow = if (liveOdo != null && summary.expectedLowOdo != null) {
-        (summary.expectedLowOdo - liveOdo).roundToInt()
-    } else null
-    val runDone = if (liveOdo != null && summary.anchorOdo != null) {
-        max(0.0, liveOdo - summary.anchorOdo)
+    val anchorOdo = summary.anchorOdo
+    val runDone = if (liveOdo != null && anchorOdo != null && liveOdo >= anchorOdo) {
+        liveOdo - anchorOdo
     } else 0.0
+    val kmLeftExact = if (summary.expectedRangeKm > 0.0) {
+        max(0.0, summary.expectedRangeKm - runDone)
+    } else null
     val progressPct = if (summary.expectedRangeKm > 0.0) {
         ((runDone / summary.expectedRangeKm) * 100.0).roundToInt().coerceIn(0, 100)
     } else 0
+    val remainingFraction = if (summary.expectedRangeKm > 0.0) {
+        (1f - (progressPct / 100f)).coerceIn(0.05f, 1f)
+    } else 0f
+    val barColor = when {
+        progressPct >= 85 -> CoreColors.Red200
+        progressPct >= 65 -> CoreColors.Yellow300
+        else -> HeroMint
+    }
+    val chipBg = if (progressPct >= 80) {
+        CoreColors.Yellow500.copy(alpha = 0.30f)
+    } else {
+        CoreColors.Grayscale00.copy(alpha = 0.16f)
+    }
+    val chipBorder = if (progressPct >= 80) {
+        CoreColors.Yellow300.copy(alpha = 0.55f)
+    } else {
+        CoreColors.Grayscale00.copy(alpha = 0.22f)
+    }
 
     Box(
         modifier = modifier
@@ -436,131 +453,89 @@ internal fun ExpectedReserveHeroBanner(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(HeroGradStart, HeroGradMid, HeroGradEnd)
+                    colors = listOf(HeroGradMid, HeroGradEnd)
                 )
             )
-            .padding(20.dp)
+            .padding(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "EXPECTED RESERVE",
-                        color = CoreColors.Grayscale00.copy(alpha = 0.80f),
-                        fontSize = LedgeKitTextStyles.Micro.fontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = LedgeKitLetterSpacing.Wider,
+                        text = "Estimated range to reserve",
+                        color = CoreColors.Grayscale00.copy(alpha = 0.84f),
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1
                     )
                     Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(CoreColors.Grayscale00.copy(alpha = 0.20f))
-                            .border(1.dp, CoreColors.Grayscale00.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(HeroMintDot)
-                        )
                         Text(
-                            text = summary.baselineLabel,
+                            text = kmLeftExact?.let { "~${fmtDec(it, 1)}" } ?: "—",
                             color = CoreColors.Grayscale00,
-                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontSize = LedgeKitTextStyles.Heading4.fontSize,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
+                            letterSpacing = LedgeKitLetterSpacing.Tight,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        if (kmLeftExact != null) {
+                            Text(
+                                text = "km left",
+                                color = CoreColors.Grayscale00.copy(alpha = 0.88f),
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
+                        }
                     }
                 }
-
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(chipBg)
+                        .border(1.dp, chipBorder, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = if (summary.expectedLowOdo != null && summary.expectedHighOdo != null) {
-                            "${fmtInt(summary.expectedLowOdo)} – ${fmtInt(summary.expectedHighOdo)}"
-                        } else "—",
+                        text = when {
+                            summary.expectedRangeKm <= 0.0 -> "Waiting for fill"
+                            progressPct >= 85 -> "Reserve soon"
+                            else -> "$progressPct% used"
+                        },
                         color = CoreColors.Grayscale00,
-                        fontSize = LedgeKitTextStyles.Heading5.fontSize,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = LedgeKitLetterSpacing.Tight,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "km",
-                        color = CoreColors.Grayscale00.copy(alpha = 0.78f),
-                        fontSize = LedgeKitTextStyles.Body6.fontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 3.dp)
-                    )
-                }
-
-                if (summary.openLiters > 0.0) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        HeroMiniStatCard(
-                            label = "FUEL ADDED",
-                            value = "${Money.formatNumber(summary.openLiters, maxDecimals = 2, grouped = false)} L",
-                            sub = "$currencySymbol${summary.openCostInr.roundToInt()}",
-                            modifier = Modifier.weight(1f)
-                        )
-                        HeroMiniStatCard(
-                            label = "RATE USED",
-                            value = fmtDec(summary.activeMileageKmPerL, 1),
-                            sub = "km/L",
-                            modifier = Modifier.weight(1f)
-                        )
-                        HeroMiniStatCard(
-                            label = "START ODO",
-                            value = fmtInt(summary.anchorOdo),
-                            sub = "km",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "Log a Fill-Up after hitting Reserve to project your next range.",
-                        color = CoreColors.Grayscale00.copy(alpha = 0.82f),
-                        fontSize = LedgeKitTextStyles.Caption5.fontSize
+                        maxLines = 1
                     )
                 }
             }
 
-            // Progress Track
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Remaining-fuel Progress Bar
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(CoreColors.Grayscale1000.copy(alpha = 0.22f))
+                        .background(CoreColors.Primary800.copy(alpha = 0.55f))
                 ) {
-                    val fraction = if (summary.expectedRangeKm > 0.0) {
-                        (progressPct / 100f).coerceIn(0.04f, 1f)
-                    } else 0f
-                    if (fraction > 0f) {
+                    if (remainingFraction > 0f) {
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .fillMaxWidth(fraction)
+                                .fillMaxWidth(remainingFraction)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        colors = listOf(CoreColors.Grayscale00.copy(alpha = 0.92f), HeroMint)
-                                    )
-                                )
+                                .background(barColor)
                         )
                     }
                 }
@@ -570,63 +545,30 @@ internal fun ExpectedReserveHeroBanner(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${runDone.roundToInt()} km run",
-                        color = CoreColors.Grayscale00.copy(alpha = 0.85f),
-                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        text = "${fmtDec(runDone, 1)} km run",
+                        color = CoreColors.Grayscale00.copy(alpha = 0.90f),
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = "Target ~${summary.expectedReserveOdo?.let { fmtInt(it) + " km" } ?: "—"}",
-                        color = CoreColors.Grayscale00,
-                        fontSize = LedgeKitTextStyles.Micro.fontSize,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = if (summary.expectedRangeKm > 0.0) "$progressPct%" else "—",
-                        color = CoreColors.Grayscale00.copy(alpha = 0.82f),
-                        fontSize = LedgeKitTextStyles.Micro.fontSize,
-                        fontWeight = FontWeight.SemiBold
+                        color = CoreColors.Grayscale00.copy(alpha = 0.92f),
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                        fontWeight = FontWeight.Medium
                     )
                 }
             }
 
-            // Read-only Live Odo Check (stacked header row so input never overlaps label)
+            // Clean Live Odo Check panel (no NOT SAVED tag)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(CoreColors.Grayscale00.copy(alpha = 0.14f))
-                    .border(1.dp, CoreColors.Grayscale00.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                    .background(CoreColors.Grayscale00.copy(alpha = 0.12f))
+                    .border(1.dp, CoreColors.Grayscale00.copy(alpha = 0.18f), RoundedCornerShape(16.dp))
                     .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "LIVE ODO CHECK",
-                        color = CoreColors.Grayscale00.copy(alpha = 0.72f),
-                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = LedgeKitLetterSpacing.Wider
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(CoreColors.Grayscale00.copy(alpha = 0.14f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "NOT SAVED",
-                            color = CoreColors.Grayscale00.copy(alpha = 0.80f),
-                            fontSize = LedgeKitTextStyles.MicroXs.fontSize,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = LedgeKitLetterSpacing.Wide
-                        )
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -634,31 +576,24 @@ internal fun ExpectedReserveHeroBanner(
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
-                            text = when {
-                                kmLeftMid == null -> "Enter current odo"
-                                kmLeftMid > 0 -> "~$kmLeftMid km left"
-                                else -> "Reserve due now"
-                            },
+                            text = "Live odo check",
                             color = CoreColors.Grayscale00,
-                            fontSize = LedgeKitTextStyles.Body3.fontSize,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
-                        if (kmLeftMid != null && kmLeftMid > 0) {
-                            Text(
-                                text = "Safe minimum: ${max(0, kmLeftLow ?: 0)} km",
-                                color = CoreColors.Grayscale00.copy(alpha = 0.78f),
-                                fontSize = LedgeKitTextStyles.Micro.fontSize,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
+                        Text(
+                            text = "Last reserve: ${anchorOdo?.let { fmtInt(it) + " km" } ?: "—"}",
+                            color = CoreColors.Grayscale00.copy(alpha = 0.80f),
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
                     }
-
                     Row(
                         modifier = Modifier
-                            .width(108.dp)
-                            .height(40.dp)
+                            .width(128.dp)
+                            .height(38.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(CoreColors.Grayscale00)
                             .padding(horizontal = 10.dp),
@@ -667,14 +602,14 @@ internal fun ExpectedReserveHeroBanner(
                         BasicTextField(
                             value = liveOdoInput,
                             onValueChange = { s ->
-                                if (s.isEmpty() || s.all { it.isDigit() || it == '.' }) {
+                                if (s.isEmpty() || (s.count { it == '.' } <= 1 && s.all { it.isDigit() || it == '.' })) {
                                     onLiveOdoChange(s)
                                 }
                             },
                             singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             textStyle = TextStyle(
-                                color = LedgeKitDesign.colors.textPrimary,
+                                color = CoreColors.Grayscale950,
                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.SemiBold,
                                 textAlign = TextAlign.End
@@ -685,10 +620,11 @@ internal fun ExpectedReserveHeroBanner(
                                 Box(contentAlignment = Alignment.CenterEnd) {
                                     if (liveOdoInput.isEmpty()) {
                                         Text(
-                                            text = "Odo",
-                                            color = LedgeKitDesign.colors.textTertiary,
+                                            text = anchorOdo?.let { Money.formatEditable(it) } ?: "Odo",
+                                            color = CoreColors.Grayscale500,
                                             fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                            fontWeight = FontWeight.Medium
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1
                                         )
                                     }
                                     inner()
@@ -698,10 +634,48 @@ internal fun ExpectedReserveHeroBanner(
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = "km",
-                            color = LedgeKitDesign.colors.textSecondary,
+                            color = CoreColors.Grayscale600,
                             fontSize = LedgeKitTextStyles.MicroSm.fontSize,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.Medium
                         )
+                    }
+                }
+
+                if (anchorOdo != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Quick check:",
+                            color = CoreColors.Grayscale00.copy(alpha = 0.78f),
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontWeight = FontWeight.Medium
+                        )
+                        listOf("+15 km" to 15.0, "+35 km" to 35.0, "Reset" to 0.0).forEach { (label, delta) ->
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(CoreColors.Grayscale00.copy(alpha = 0.12f))
+                                    .border(1.dp, CoreColors.Grayscale00.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                                    .clickable {
+                                        if (delta == 0.0) {
+                                            onLiveOdoChange("")
+                                        } else {
+                                            onLiveOdoChange(Money.formatEditable(anchorOdo + delta))
+                                        }
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = CoreColors.Grayscale00,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -733,104 +707,107 @@ internal fun ReserveLabTabContent(
     onCopyFillToFuelLog: (ReserveLabEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var subTab by remember { mutableIntStateOf(0) } // 0 = Overview, 1 = Analytics, 2 = Log
+    // 0 = Log (first & default), 1 = Overview (second), 2 = Analytics (third)
+    var subTab by remember { mutableIntStateOf(0) }
     var selectedLapForMath by remember { mutableStateOf<ReserveLabLap?>(null) }
     val dateFmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Vehicle Selector + Add Vehicle pill
+        // Unified compact Vehicle + Tank bar (16dp radius)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = pal.s1,
+                border = BorderStroke(1.dp, pal.bd),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(vehicles) { v ->
-                        val isSel = selectedVehicle.equals(v, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isSel) pal.blue else pal.s2,
-                            modifier = Modifier.clickable { onSelectVehicle(v) }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DirectionsCar,
-                                    contentDescription = null,
-                                    tint = if (isSel) CoreColors.Grayscale00 else pal.t2,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = v,
-                                    color = if (isSel) CoreColors.Grayscale00 else pal.t1,
-                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = pal.s2,
-                            modifier = Modifier.clickable(onClick = onAddVehicle)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = null,
-                                    tint = pal.blue,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = "Add vehicle",
-                                    color = pal.t1,
-                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-                if (selectedProfile != null) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = pal.s1,
-                        border = BorderStroke(1.dp, pal.bd),
-                        modifier = Modifier.fillMaxWidth()
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        items(vehicles) { v ->
+                            val isSel = selectedVehicle.equals(v, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isSel) pal.blue else pal.s2,
+                                modifier = Modifier.clickable { onSelectVehicle(v) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DirectionsCar,
+                                        contentDescription = null,
+                                        tint = if (isSel) CoreColors.Grayscale00 else pal.t2,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = v,
+                                        color = if (isSel) CoreColors.Grayscale00 else pal.t2,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = pal.s2,
+                                modifier = Modifier.clickable(onClick = onAddVehicle)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Add vehicle",
+                                        tint = pal.blue,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (selectedProfile != null) {
                         Row(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onEditVehicle)
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "Tank ${fmtDec(selectedProfile.tankCapacityLiters, 1)} L · Reserve ${fmtDec(selectedProfile.reserveCapacityLiters, 1)} L · Usable ${fmtDec(selectedProfile.usableCapacityLiters, 1)} L",
-                                color = pal.t2,
-                                fontSize = LedgeKitTextStyles.Caption5.fontSize
+                                text = "${fmtInt(selectedProfile.tankCapacityLiters)}L · ${fmtInt(selectedProfile.reserveCapacityLiters)}L res",
+                                color = pal.t3,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
                             )
                             Text(
                                 text = "Edit",
                                 color = pal.blue,
-                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable(onClick = onEditVehicle)
+                                maxLines = 1
                             )
                         }
                     }
@@ -838,29 +815,29 @@ internal fun ReserveLabTabContent(
             }
         }
 
-        // Sub-tab switcher: Overview | Analytics | Log (N)
+        // Sub-tab switcher: Log (N) | Overview | Analytics
         item {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = pal.s2,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     listOf(
-                        0 to "Overview",
-                        1 to "Analytics",
-                        2 to "Log (${buildPairedLogCards(summary.eventsDesc).size})"
+                        0 to "Log (${buildPairedLogCards(summary.eventsDesc).size})",
+                        1 to "Overview",
+                        2 to "Analytics"
                     ).forEach { (idx, label) ->
                         val active = subTab == idx
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(12.dp),
                             color = if (active) pal.s1 else Color.Transparent,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(36.dp)
+                                .height(34.dp)
                                 .clickable { subTab = idx }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -868,7 +845,8 @@ internal fun ReserveLabTabContent(
                                     text = label,
                                     color = if (active) pal.ptx else pal.t2,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -879,315 +857,7 @@ internal fun ReserveLabTabContent(
 
         when (subTab) {
             0 -> {
-                // ==================== OVERVIEW ====================
-                item {
-                    ExpectedReserveHeroBanner(
-                        summary = summary,
-                        currencySymbol = currencySymbol,
-                        liveOdoInput = liveOdoInput,
-                        onLiveOdoChange = onLiveOdoChange
-                    )
-                }
-
-                // Baseline Switcher with clear heading
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = pal.s1,
-                        border = BorderStroke(1.dp, pal.bd),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "ESTIMATE RESERVE USING",
-                                    color = pal.t1,
-                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = LedgeKitLetterSpacing.Wider
-                                )
-                                Text(
-                                    text = summary.baselineMode.subtitle,
-                                    color = pal.t2,
-                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ReserveBaselineMode.entries.forEach { mode ->
-                                    val isSel = summary.baselineMode == mode
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isSel) pal.t1 else pal.s2,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(36.dp)
-                                            .clickable { onSelectBaseline(mode) }
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = mode.shortLabel,
-                                                color = if (isSel) pal.s1 else pal.t2,
-                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                                fontWeight = FontWeight.SemiBold,
-                                                maxLines = 1
-                                            )
-                                        }
-                                    }
-                                }
-                                if (summary.baselineMode == ReserveBaselineMode.CUSTOM) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(64.dp)
-                                            .height(36.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .border(1.dp, pal.bd, RoundedCornerShape(12.dp))
-                                            .background(pal.s1)
-                                            .padding(horizontal = 6.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        BasicTextField(
-                                            value = customRateInput,
-                                            onValueChange = { s ->
-                                                if (s.isEmpty() || s.count { it == '.' } <= 1 && s.all { it.isDigit() || it == '.' }) {
-                                                    onCustomRateChange(s)
-                                                }
-                                            },
-                                            singleLine = true,
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            textStyle = TextStyle(
-                                                color = pal.t1,
-                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                                fontWeight = FontWeight.SemiBold,
-                                                textAlign = TextAlign.Center
-                                            ),
-                                            cursorBrush = SolidColor(pal.blue),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 2x2 Summary KPIs
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            LabKpiCard(
-                                pal = pal,
-                                title = "Weighted avg",
-                                value = summary.weightedAvgMileage?.let { fmtDec(it, 1) } ?: "—",
-                                unit = "km/L",
-                                valueColor = pal.blue,
-                                footnote = "${summary.validLapCount} valid lap${if (summary.validLapCount == 1) "" else "s"}",
-                                modifier = Modifier.weight(1f)
-                            )
-                            LabKpiCard(
-                                pal = pal,
-                                title = "Last exact lap",
-                                value = summary.lastExactLap?.let { fmtDec(it.mileageKmPerL, 1) } ?: "—",
-                                unit = "km/L",
-                                valueColor = pal.t1,
-                                footnote = summary.lastExactLap?.let { "${it.loadTag.label} · ${it.terrainTag.label}" } ?: "No completed lap",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            LabKpiCard(
-                                pal = pal,
-                                title = "Cost per km",
-                                value = summary.avgCostPerKm?.let { "$currencySymbol${fmtDec(it, 2)}" } ?: "—",
-                                unit = "",
-                                valueColor = pal.t1,
-                                footnote = summary.predictionAccuracyPct?.let { "$it% accuracy" } ?: "Need 2+ laps",
-                                modifier = Modifier.weight(1f)
-                            )
-                            LabKpiCard(
-                                pal = pal,
-                                title = "Total spent",
-                                value = formatINR(summary.totalSpendInr, currencySymbol),
-                                unit = "",
-                                valueColor = pal.t1,
-                                footnote = "${fmtDec(summary.totalLiters, 2)} L filled",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-
-            1 -> {
-                // ==================== ANALYTICS ====================
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        LabKpiCard(
-                            pal = pal,
-                            title = "Best / Worst",
-                            value = if (summary.bestLap != null && summary.worstLap != null) {
-                                "${fmtDec(summary.bestLap.mileageKmPerL, 1)} / ${fmtDec(summary.worstLap.mileageKmPerL, 1)}"
-                            } else "—",
-                            unit = "km/L",
-                            valueColor = pal.ok,
-                            footnote = "${summary.anomalyCount} flagged gap${if (summary.anomalyCount == 1) "" else "s"}",
-                            modifier = Modifier.weight(1f)
-                        )
-                        LabKpiCard(
-                            pal = pal,
-                            title = "Per ${currencySymbol}100",
-                            value = summary.kmPer100Inr?.let { fmtDec(it, 1) } ?: "—",
-                            unit = "km",
-                            valueColor = pal.blue,
-                            footnote = summary.avgFuelPricePerLiter?.let { "Avg $currencySymbol${fmtDec(it, 2)}/L" } ?: "No fills",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                // Mileage Trend Bar Chart
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = pal.s1,
-                        border = BorderStroke(1.dp, pal.bd),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Mileage Trend",
-                                    color = pal.t1,
-                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    TrendDotLegend("Flat", HeroGradMid)
-                                    TrendDotLegend("Hill", LabHillAmber)
-                                    TrendDotLegend("Hwy", LabHighwayGreen)
-                                }
-                            }
-                            MileageTrendBarChart(laps = summary.lapsChrono)
-                        }
-                    }
-                }
-
-                // Condition Breakdowns
-                item {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = pal.s1,
-                        border = BorderStroke(1.dp, pal.bd),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Text(
-                                text = "Condition Breakdown",
-                                color = pal.t1,
-                                fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            BreakdownSection(pal, "Load (Single vs Doubles)", summary.loadBreakdown, HeroGradMid)
-                            BreakdownSection(pal, "Terrain (Flat vs Hill)", summary.terrainBreakdown, LabHillAmber)
-                            BreakdownSection(pal, "Route (City vs Highway)", summary.routeBreakdown, LabHighwayGreen)
-                        }
-                    }
-                }
-
-                // Expected vs Actual Deltas
-                val deltaLaps = summary.lapsChrono.filter { it.expectedReserveOdo != null && it.deltaKm != null }
-                if (deltaLaps.isNotEmpty()) {
-                    item {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = pal.s1,
-                            border = BorderStroke(1.dp, pal.bd),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Text(
-                                    text = "Expected vs Actual Reserve",
-                                    color = pal.t1,
-                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                deltaLaps.reversed().forEach { lap ->
-                                    val delta = (lap.deltaKm ?: 0.0).roundToInt()
-                                    val pos = delta >= 0
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = "Lap #${lap.index} · ${fmtInt(lap.endOdo)} km",
-                                                color = pal.t1,
-                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Text(
-                                                text = "Expected ~${fmtInt(lap.expectedReserveOdo)} km · ${lap.loadTag.label}, ${lap.terrainTag.label}",
-                                                color = pal.t2,
-                                                fontSize = LedgeKitTextStyles.Micro.fontSize
-                                            )
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(999.dp))
-                                                .background(if (pos) pal.okBg else LabBadBg)
-                                                .padding(horizontal = 9.dp, vertical = 4.dp)
-                                        ) {
-                                            Text(
-                                                text = if (pos) "+$delta km" else "$delta km",
-                                                color = if (pos) pal.ok else LabBadRed,
-                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            else -> {
-                // ==================== LOG TIMELINE ====================
+                // ==================== LOG TIMELINE (FIRST) ====================
                 if (summary.eventsDesc.isEmpty()) {
                     item {
                         Surface(
@@ -1246,47 +916,54 @@ internal fun ReserveLabTabContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = pal.s2,
+                                shape = RoundedCornerShape(16.dp),
+                                color = pal.s1,
+                                border = BorderStroke(1.dp, pal.bd),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                                    Text("Latest odo", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
+                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp)) {
+                                    Text("Latest odo", color = pal.t3, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
                                     Text(
                                         if (latestOdo > 0.0) "${fmtInt(latestOdo)} km" else "—",
                                         color = pal.t1,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = pal.s2,
+                                shape = RoundedCornerShape(16.dp),
+                                color = pal.s1,
+                                border = BorderStroke(1.dp, pal.bd),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                                    Text("Fuel logged", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
+                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp)) {
+                                    Text("Fuel logged", color = pal.t3, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
                                     Text(
                                         "${fmtDec(totalLit, 2)} L",
                                         color = pal.t1,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
                                     )
                                 }
                             }
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = pal.s2,
+                                shape = RoundedCornerShape(16.dp),
+                                color = pal.s1,
+                                border = BorderStroke(1.dp, pal.bd),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                                    Text("Total spend", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
+                                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp)) {
+                                    Text("Total spend", color = pal.t3, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.Medium)
                                     Text(
                                         "$currencySymbol${totalAmt.roundToInt()}",
                                         color = pal.t1,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -1309,6 +986,392 @@ internal fun ReserveLabTabContent(
                             onCopyFillToFuelLog = onCopyFillToFuelLog,
                             onOpenLapMath = { lap -> selectedLapForMath = lap }
                         )
+                    }
+                }
+            }
+
+            1 -> {
+                // ==================== OVERVIEW (SECOND) ====================
+                item {
+                    ExpectedReserveHeroBanner(
+                        summary = summary,
+                        liveOdoInput = liveOdoInput,
+                        onLiveOdoChange = onLiveOdoChange
+                    )
+                }
+
+                // Estimate reserve using card
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = pal.s1,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Estimate reserve using",
+                                    color = pal.t1,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "${fmtDec(summary.activeMileageKmPerL, 1)} km/L · ${fmtDec(summary.openLiters, 2)} L",
+                                    color = pal.t3,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                ReserveBaselineMode.entries.forEach { mode ->
+                                    val isSel = summary.baselineMode == mode
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isSel) pal.t1 else pal.s2,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(38.dp)
+                                            .clickable { onSelectBaseline(mode) }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = mode.shortLabel,
+                                                color = if (isSel) pal.s1 else pal.t1,
+                                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (summary.baselineMode == ReserveBaselineMode.CUSTOM) {
+                                HorizontalDivider(color = pal.bd, thickness = 1.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Custom efficiency",
+                                        color = pal.t2,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(76.dp)
+                                                .height(34.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .border(1.dp, pal.bd, RoundedCornerShape(10.dp))
+                                                .background(pal.s2)
+                                                .padding(horizontal = 8.dp),
+                                            contentAlignment = Alignment.CenterEnd
+                                        ) {
+                                            BasicTextField(
+                                                value = customRateInput,
+                                                onValueChange = { s ->
+                                                    if (s.isEmpty() || (s.count { it == '.' } <= 1 && s.all { it.isDigit() || it == '.' })) {
+                                                        onCustomRateChange(s)
+                                                    }
+                                                },
+                                                singleLine = true,
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                textStyle = TextStyle(
+                                                    color = pal.t1,
+                                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    textAlign = TextAlign.End
+                                                ),
+                                                cursorBrush = SolidColor(pal.blue),
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        Text(
+                                            text = "km/L",
+                                            color = pal.t3,
+                                            fontSize = LedgeKitTextStyles.Caption5.fontSize
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2x2 Summary KPIs (Hero-tinted Weighted Avg + Delta badge on Last Exact Lap)
+                item {
+                    val lastLap = summary.lastExactLap
+                    val avg = summary.weightedAvgMileage
+                    val lastDelta = if (lastLap != null && avg != null) lastLap.mileageKmPerL - avg else null
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            LabKpiCard(
+                                pal = pal,
+                                title = "Weighted avg",
+                                value = avg?.let { fmtDec(it, 1) } ?: "—",
+                                unit = "km/L",
+                                valueColor = pal.ptx,
+                                footnote = "${summary.validLapCount} valid lap${if (summary.validLapCount == 1) "" else "s"}",
+                                isHeroTile = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            LabKpiCard(
+                                pal = pal,
+                                title = "Last exact lap",
+                                value = lastLap?.let { fmtDec(it.mileageKmPerL, 1) } ?: "—",
+                                unit = "km/L",
+                                valueColor = pal.t1,
+                                footnote = lastLap?.let { "${it.loadTag.label} · ${it.terrainTag.label}" } ?: "No completed lap",
+                                deltaBadge = lastDelta?.let { d ->
+                                    val prefix = if (d >= 0.0) "+" else ""
+                                    Pair("$prefix${fmtDec(d, 1)}", d >= 0.0)
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            LabKpiCard(
+                                pal = pal,
+                                title = "Cost per km",
+                                value = summary.avgCostPerKm?.let { "$currencySymbol${fmtDec(it, 2)}" } ?: "—",
+                                unit = "",
+                                valueColor = pal.t1,
+                                footnote = summary.kmPer100Inr?.let { "${fmtDec(it, 1)} km per ${currencySymbol}100" }
+                                    ?: summary.predictionAccuracyPct?.let { "$it% accuracy" }
+                                    ?: "Need 2+ laps",
+                                modifier = Modifier.weight(1f)
+                            )
+                            LabKpiCard(
+                                pal = pal,
+                                title = "Total spent",
+                                value = formatINR(summary.totalSpendInr, currencySymbol),
+                                unit = "",
+                                valueColor = pal.t1,
+                                footnote = "${fmtDec(summary.totalLiters, 2)} L filled",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                // ==================== ANALYTICS (THIRD) ====================
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        LabKpiCard(
+                            pal = pal,
+                            title = "Best / Worst",
+                            value = if (summary.bestLap != null && summary.worstLap != null) {
+                                "${fmtDec(summary.bestLap.mileageKmPerL, 1)} / ${fmtDec(summary.worstLap.mileageKmPerL, 1)}"
+                            } else "—",
+                            unit = "km/L",
+                            valueColor = pal.ok,
+                            footnote = "${summary.anomalyCount} flagged gap${if (summary.anomalyCount == 1) "" else "s"}",
+                            modifier = Modifier.weight(1f)
+                        )
+                        LabKpiCard(
+                            pal = pal,
+                            title = "Per ${currencySymbol}100",
+                            value = summary.kmPer100Inr?.let { fmtDec(it, 1) } ?: "—",
+                            unit = "km",
+                            valueColor = pal.blue,
+                            footnote = summary.avgFuelPricePerLiter?.let { "Avg $currencySymbol${it.roundToInt()}/L" } ?: "No fills",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Mileage Trend Bar Chart (scaled Y-axis + dashed avg line + tappable lap inspector)
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = pal.s1,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Mileage Trend",
+                                    color = pal.t1,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TrendDotLegend("Flat", HeroGradMid)
+                                    TrendDotLegend("Hill", LabHillAmber)
+                                    TrendDotLegend("Hwy", LabHighwayGreen)
+                                }
+                            }
+                            MileageTrendBarChart(
+                                pal = pal,
+                                laps = summary.lapsChrono,
+                                weightedAvg = summary.weightedAvgMileage,
+                                currencySymbol = currencySymbol
+                            )
+                        }
+                    }
+                }
+
+                // Condition Breakdowns (compact until 2+ conditions are logged)
+                item {
+                    val hasComparison = summary.loadBreakdown.size > 1 ||
+                        summary.terrainBreakdown.size > 1 ||
+                        summary.routeBreakdown.size > 1
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = pal.s1,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Condition Breakdown",
+                                    color = pal.t1,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (hasComparison) "Comparing splits" else "1 condition logged",
+                                    color = pal.t3,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize
+                                )
+                            }
+                            if (hasComparison) {
+                                BreakdownSection(pal, "Load (Single vs Doubles)", summary.loadBreakdown, HeroGradMid)
+                                BreakdownSection(pal, "Terrain (Flat vs Hill)", summary.terrainBreakdown, LabHillAmber)
+                                BreakdownSection(pal, "Route (City vs Highway)", summary.routeBreakdown, LabHighwayGreen)
+                            } else if (summary.validLapCount > 0) {
+                                val loadName = summary.loadBreakdown.firstOrNull()?.label ?: "Single"
+                                val terrainName = summary.terrainBreakdown.firstOrNull()?.label ?: "Flat"
+                                val routeName = summary.routeBreakdown.firstOrNull()?.label ?: "City"
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = pal.s2,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "All ${summary.validLapCount} laps are logged as $loadName · $terrainName · $routeName (${summary.weightedAvgMileage?.let { fmtDec(it, 1) } ?: "—"} km/L). Log a Hill, Doubles, or Highway lap to unlock side-by-side comparison bars.",
+                                        color = pal.t2,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = "Log 2+ reserve hits to see condition splits.",
+                                    color = pal.t3,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Expected vs Actual Deltas
+                val deltaLaps = summary.lapsChrono.filter { it.expectedReserveOdo != null && it.deltaKm != null }
+                if (deltaLaps.isNotEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = pal.s1,
+                            border = BorderStroke(1.dp, pal.bd),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = "Expected vs Actual Reserve",
+                                    color = pal.t1,
+                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                val revDeltas = deltaLaps.reversed()
+                                revDeltas.forEachIndexed { idx, lap ->
+                                    val delta = (lap.deltaKm ?: 0.0).roundToInt()
+                                    val pos = delta >= 0
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Lap #${lap.index} · ${fmtInt(lap.endOdo)} km",
+                                                color = pal.t1,
+                                                fontSize = LedgeKitTextStyles.Body6.fontSize,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Text(
+                                                text = "Expected ~${fmtInt(lap.expectedReserveOdo)} km · ${lap.loadTag.label}, ${lap.terrainTag.label}",
+                                                color = pal.t2,
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize
+                                            )
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(if (pos) pal.okBg else LabBadBg)
+                                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = if (pos) "+$delta km" else "$delta km",
+                                                color = if (pos) pal.ok else LabBadRed,
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                    if (idx < revDeltas.lastIndex) {
+                                        HorizontalDivider(color = pal.bd, thickness = 1.dp)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1336,12 +1399,14 @@ private fun LabKpiCard(
     unit: String,
     valueColor: Color,
     footnote: String,
+    isHeroTile: Boolean = false,
+    deltaBadge: Pair<String, Boolean>? = null,
     modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = pal.s1,
-        border = BorderStroke(1.dp, pal.bd),
+        color = if (isHeroTile) pal.pbg else pal.s1,
+        border = if (isHeroTile) null else BorderStroke(1.dp, pal.bd),
         modifier = modifier
     ) {
         Column(
@@ -1350,8 +1415,9 @@ private fun LabKpiCard(
         ) {
             Text(
                 text = title,
-                color = pal.t2,
+                color = if (isHeroTile) pal.ptx else pal.t2,
                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                fontWeight = FontWeight.Medium,
                 maxLines = 1
             )
             Row(
@@ -1361,7 +1427,7 @@ private fun LabKpiCard(
                 Text(
                     text = value,
                     color = valueColor,
-                    fontSize = LedgeKitTextStyles.Title1.fontSize,
+                    fontSize = if (isHeroTile) LedgeKitTextStyles.Heading5.fontSize else LedgeKitTextStyles.Title1.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1369,20 +1435,42 @@ private fun LabKpiCard(
                 if (unit.isNotEmpty()) {
                     Text(
                         text = unit,
-                        color = pal.t2,
+                        color = if (isHeroTile) pal.ptx.copy(alpha = 0.80f) else pal.t3,
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
             }
-            Text(
-                text = footnote,
-                color = pal.t3,
-                fontSize = LedgeKitTextStyles.Micro.fontSize,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (deltaBadge != null) {
+                    val (badgeText, positive) = deltaBadge
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (positive) pal.okBg else LabBadBg)
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = badgeText,
+                            color = if (positive) pal.ok else LabBadRed,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Text(
+                    text = footnote,
+                    color = if (isHeroTile) pal.ptx.copy(alpha = 0.82f) else pal.t3,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -1409,7 +1497,12 @@ private fun TrendDotLegend(label: String, color: Color) {
 }
 
 @Composable
-private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
+private fun MileageTrendBarChart(
+    pal: MileagePalette,
+    laps: List<ReserveLabLap>,
+    weightedAvg: Double?,
+    currencySymbol: String
+) {
     if (laps.isEmpty()) {
         Box(
             modifier = Modifier
@@ -1419,61 +1512,184 @@ private fun MileageTrendBarChart(laps: List<ReserveLabLap>) {
         ) {
             Text(
                 text = "Log 2+ reserve hits to plot your mileage trend.",
-                color = LedgeKitDesign.colors.textSecondary,
+                color = pal.t2,
                 fontSize = LedgeKitTextStyles.Caption5.fontSize
             )
         }
         return
     }
-    val maxVal = max(10.0, laps.maxOf { it.mileageKmPerL } * 1.15)
-    val excludedBarColor = LedgeKitDesign.colors.borderError
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(130.dp)
-        ) {
-            val count = laps.size
-            val slotW = size.width / count.toFloat()
-            val barW = (slotW * 0.56f).coerceIn(18.dp.toPx(), 40.dp.toPx())
-            val chartH = size.height - 6.dp.toPx()
+    var selectedIdx by remember(laps.size) { mutableIntStateOf(laps.lastIndex.coerceAtLeast(0)) }
+    val safeIdx = selectedIdx.coerceIn(0, laps.lastIndex)
+    val selLap = laps[safeIdx]
 
-            laps.forEachIndexed { idx, lap ->
-                val ratio = (lap.mileageKmPerL / maxVal).toFloat().coerceIn(0.06f, 1f)
-                val barH = chartH * ratio
-                val x = idx * slotW + (slotW - barW) / 2f
-                val y = chartH - barH
-                val barColor = when {
-                    lap.isExcluded -> excludedBarColor
-                    lap.terrainTag == LapTerrainTag.HILL -> LabHillAmber
-                    lap.routeTag == LapRouteTag.HIGHWAY -> LabHighwayGreen
-                    else -> HeroGradMid
+    val minVal = max(0.0, floor(laps.minOf { it.mileageKmPerL } - 6.0))
+    val maxVal = ceil(laps.maxOf { it.mileageKmPerL } + 4.0)
+    val span = max(10.0, maxVal - minVal)
+    val midVal = ((minVal + maxVal) / 2.0).roundToInt()
+
+    val excludedBarColor = LedgeKitDesign.colors.borderError
+    val gridColor = pal.bd
+    val avgLineColor = pal.ok
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            // Y-axis scale labels
+            Column(
+                modifier = Modifier
+                    .width(26.dp)
+                    .height(132.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.End
+            ) {
+                Text("${maxVal.roundToInt()}", color = pal.t3, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
+                Text("$midVal", color = pal.t3, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
+                Text("${minVal.roundToInt()}", color = pal.t3, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(132.dp)
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val chartH = size.height - 6.dp.toPx()
+                        // Horizontal gridlines (top, mid, bottom)
+                        listOf(6.dp.toPx(), chartH / 2f, chartH).forEach { gy ->
+                            drawLine(
+                                color = gridColor,
+                                start = Offset(0f, gy),
+                                end = Offset(size.width, gy),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
+                        // Bars
+                        val count = laps.size
+                        val slotW = size.width / count.toFloat()
+                        val barW = (slotW * 0.56f).coerceIn(18.dp.toPx(), 42.dp.toPx())
+                        laps.forEachIndexed { idx, lap ->
+                            val ratio = ((lap.mileageKmPerL - minVal) / span).toFloat().coerceIn(0.08f, 1f)
+                            val barH = (chartH - 6.dp.toPx()) * ratio
+                            val x = idx * slotW + (slotW - barW) / 2f
+                            val y = chartH - barH
+                            val baseColor = when {
+                                lap.isExcluded -> excludedBarColor
+                                lap.terrainTag == LapTerrainTag.HILL -> LabHillAmber
+                                lap.routeTag == LapRouteTag.HIGHWAY -> LabHighwayGreen
+                                else -> HeroGradMid
+                            }
+                            drawRoundRect(
+                                color = baseColor.copy(alpha = if (idx == safeIdx) 1f else 0.55f),
+                                topLeft = Offset(x, y),
+                                size = Size(barW, barH),
+                                cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                            )
+                        }
+                        // Dashed average line
+                        if (weightedAvg != null) {
+                            val avgRatio = ((weightedAvg - minVal) / span).toFloat().coerceIn(0.05f, 0.95f)
+                            val avgY = chartH - (chartH - 6.dp.toPx()) * avgRatio
+                            drawLine(
+                                color = avgLineColor,
+                                start = Offset(0f, avgY),
+                                end = Offset(size.width, avgY),
+                                strokeWidth = 1.5.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                            )
+                        }
+                    }
+                    if (weightedAvg != null) {
+                        Text(
+                            text = "Avg ${fmtDec(weightedAvg, 1)}",
+                            color = avgLineColor,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(end = 2.dp, top = 2.dp)
+                        )
+                    }
                 }
-                drawRoundRect(
-                    color = barColor,
-                    topLeft = Offset(x, y),
-                    size = Size(barW, barH),
-                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                )
+
+                // Tappable lap value & index labels
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    laps.forEachIndexed { idx, lap ->
+                        val isSel = idx == safeIdx
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedIdx = idx }
+                                .padding(vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = fmtDec(lap.mileageKmPerL, 1),
+                                color = when {
+                                    lap.isExcluded -> LedgeKitDesign.colors.textError
+                                    isSel -> pal.t1
+                                    else -> pal.t2
+                                },
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "L${lap.index}",
+                                color = if (isSel) pal.blue else pal.t3,
+                                fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            laps.forEach { lap ->
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
+
+        // Interactive Lap Inspector
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = pal.s2,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = fmtDec(lap.mileageKmPerL, 1),
-                        color = if (lap.isExcluded) LedgeKitDesign.colors.textError else LedgeKitDesign.colors.textPrimary,
-                        fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                        text = "Lap #${selLap.index} · ${fmtDec(selLap.distanceKm, 1)} km on ${fmtDec(selLap.liters, 2)} L",
+                        color = pal.t1,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "L${lap.index}",
-                        color = LedgeKitDesign.colors.textSecondary,
-                        fontSize = LedgeKitTextStyles.MicroSm.fontSize
+                        text = "${selLap.loadTag.label} · ${selLap.terrainTag.label} · ${selLap.routeTag.label}",
+                        color = pal.t3,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        maxLines = 1
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "${fmtDec(selLap.mileageKmPerL, 1)} km/L",
+                        color = pal.t1,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "$currencySymbol${fmtDec(selLap.costPerKm, 2)}/km",
+                        color = pal.t3,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize
                     )
                 }
             }

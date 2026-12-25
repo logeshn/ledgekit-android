@@ -171,8 +171,21 @@ fun MileageCalculatorScreen(
         MileageStore.computeVehicleSummary(selectedVehicle, entries)
     }
 
-    LaunchedEffect(selectedVehicle) {
-        gpsBaseOdometerKm = GpsOdometerStore.getOdometerKm(context, selectedVehicle)
+    val fuelLogLatestOdoKm = remember(summary, labEvents, selectedVehicle) {
+        val labMax = labEvents
+            .filter { it.vehicleName.equals(selectedVehicle, ignoreCase = true) && it.odometerKm > 0.0 }
+            .maxOfOrNull { it.odometerKm }
+        val legacyMax = summary.entriesWithMetrics.firstOrNull { it.entry.odometerKm > 0.0 }?.entry?.odometerKm
+        listOfNotNull(labMax, legacyMax).maxOrNull()
+    }
+
+    LaunchedEffect(selectedVehicle, fuelLogLatestOdoKm) {
+        val storedOdo = GpsOdometerStore.getOdometerKm(context, selectedVehicle)
+        gpsBaseOdometerKm = if (storedOdo <= 0.0 && fuelLogLatestOdoKm != null && fuelLogLatestOdoKm > 0.0) {
+            fuelLogLatestOdoKm
+        } else {
+            storedOdo
+        }
         gpsSpeedLimitKmh = GpsOdometerStore.getSpeedLimitKmh(context, selectedVehicle)
     }
 
@@ -184,9 +197,6 @@ fun MileageCalculatorScreen(
         val usableKm = selectedProfile.usableCapacityLiters * gpsBaselineKmPerL
         val openDist = summary.entriesWithMetrics.firstOrNull()?.distanceSincePrevKm ?: 0.0
         (usableKm - openDist).takeIf { it > 0.0 }
-    }
-    val fuelLogLatestOdoKm = remember(summary) {
-        summary.entriesWithMetrics.firstOrNull { it.entry.odometerKm > 0.0 }?.entry?.odometerKm
     }
 
     fun startGpsTripNow(forceNew: Boolean = false) {

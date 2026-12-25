@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -105,6 +108,7 @@ internal data class GpsLiveUiState(
     val mileageHistory: List<Double> = listOf(45.0, 45.0, 45.0, 45.0, 45.0)
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GpsOdometerTabContent(
     pal: MileagePalette,
@@ -163,7 +167,7 @@ internal fun GpsOdometerTabContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Vehicle Selector + Analog/Digital Switch
+        // Vehicle Selector + Analog/Digital Pill Switch
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -177,9 +181,8 @@ internal fun GpsOdometerTabContent(
                     items(vehicles) { v ->
                         val sel = v.equals(selectedVehicle, ignoreCase = true)
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (sel) pal.blue else pal.s1,
-                            border = BorderStroke(1.dp, if (sel) pal.blue else pal.bd),
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (sel) pal.blue else pal.s2,
                             modifier = Modifier.clickable { onSelectVehicle(v) }
                         ) {
                             Text(
@@ -187,31 +190,30 @@ internal fun GpsOdometerTabContent(
                                 color = if (sel) CoreColors.Grayscale00 else pal.t2,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
                     }
                 }
                 Spacer(Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = pal.s1,
-                    border = BorderStroke(1.dp, pal.bd)
+                    shape = RoundedCornerShape(999.dp),
+                    color = pal.s2
                 ) {
-                    Row(modifier = Modifier.padding(2.dp)) {
+                    Row(modifier = Modifier.padding(3.dp)) {
                         listOf("Analog" to false, "Digital" to true).forEach { (label, digital) ->
                             val sel = isDigitalHud == digital
                             Surface(
-                                shape = RoundedCornerShape(9.dp),
-                                color = if (sel) pal.s2 else Color.Transparent,
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (sel) pal.s1 else Color.Transparent,
                                 modifier = Modifier.clickable { isDigitalHud = digital }
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (sel) pal.t1 else pal.t3,
+                                    color = if (sel) pal.t1 else pal.t2,
                                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                                 )
                             }
                         }
@@ -362,10 +364,13 @@ internal fun GpsOdometerTabContent(
                         canEdit = gpsState.status != GpsTrackingStatus.RUNNING
                     )
 
-                    // 3-Cell Live Telemetry Row
+                    // 3-Cell Live Telemetry Row (Trip distance | Run cost | Time (Avg))
                     val avgSpeed = if (gpsState.elapsedSec > 2L) {
                         gpsState.tripKm / (gpsState.elapsedSec / 3600.0)
                     } else 0.0
+                    val runCostText = if (gpsState.tripKm > 0.0 && liveMileage.kmPerL != null && liveMileage.kmPerL > 0.0) {
+                        "$currencySymbol${Money.formatNumber((gpsState.tripKm / liveMileage.kmPerL) * parsedPrice, maxDecimals = 2, grouped = false)}"
+                    } else "--"
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -378,9 +383,9 @@ internal fun GpsOdometerTabContent(
                             modifier = Modifier.weight(1f)
                         )
                         GpsTeleCell(
-                            label = "Live mileage",
-                            value = liveMileage.kmPerL?.let { "${Money.formatNumber(it, maxDecimals = 1, grouped = false)} km/L" } ?: "--",
-                            valueColor = pal.ok,
+                            label = "Run cost",
+                            value = runCostText,
+                            valueColor = pal.t1,
                             pal = pal,
                             modifier = Modifier.weight(1f)
                         )
@@ -406,7 +411,7 @@ internal fun GpsOdometerTabContent(
                             shape = LedgeKitButtonShape,
                             colors = ButtonDefaults.buttonColors(containerColor = btnBg, contentColor = btnFg),
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(1.25f)
                                 .height(46.dp)
                         ) {
                             Icon(
@@ -422,7 +427,8 @@ internal fun GpsOdometerTabContent(
                                     GpsTrackingStatus.PAUSED -> "Resume trip"
                                 },
                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
 
@@ -431,19 +437,22 @@ internal fun GpsOdometerTabContent(
                             onClick = onEndAndSave,
                             enabled = canEnd,
                             shape = LedgeKitButtonShape,
-                            border = BorderStroke(1.dp, cs.textError.copy(alpha = if (canEnd) 0.45f else 0.18f)),
+                            border = BorderStroke(1.dp, if (canEnd) cs.textError.copy(alpha = 0.45f) else pal.bd),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = cs.surfaceErrorSubtle.copy(alpha = if (canEnd) 1f else 0.35f),
-                                contentColor = cs.textError
+                                containerColor = if (canEnd) cs.surfaceErrorSubtle else pal.s1,
+                                contentColor = if (canEnd) cs.textError else pal.t2
                             ),
-                            modifier = Modifier.height(46.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = "End & save",
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }
@@ -484,30 +493,28 @@ internal fun GpsOdometerTabContent(
                         }
                     }
 
-                    // Configurable Speed Limit Warning Strip
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    // Wrapped Speed Alert Chips (no horizontal clipping)
+                    HorizontalDivider(color = pal.bd, thickness = 1.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = "Speed alert",
                             color = if (isOverSpeedLimit) cs.textError else pal.t2,
-                            fontSize = LedgeKitTextStyles.Micro.fontSize,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                            fontWeight = FontWeight.Medium
                         )
-                        LazyRow(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        val limits: List<Pair<String, Int?>> = listOf(
+                            "Off" to null,
+                            "50" to 50,
+                            "60" to 60,
+                            "80" to 80,
+                            "100" to 100
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            val limits: List<Pair<String, Int?>> = listOf(
-                                "Off" to null,
-                                "50" to 50,
-                                "60" to 60,
-                                "80" to 80,
-                                "100" to 100
-                            )
-                            items(limits) { (label, value) ->
+                            limits.forEach { (label, value) ->
                                 val sel = speedLimitKmh == value
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
@@ -533,9 +540,9 @@ internal fun GpsOdometerTabContent(
                                             sel -> pal.ptx
                                             else -> pal.t2
                                         },
-                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
                                     )
                                 }
                             }
@@ -558,7 +565,7 @@ internal fun GpsOdometerTabContent(
         // Real-Time Mileage Calculation Card
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = pal.s1,
                 border = BorderStroke(1.dp, pal.bd),
                 modifier = Modifier.fillMaxWidth()
@@ -683,7 +690,7 @@ internal fun GpsOdometerTabContent(
         // Recent GPS Trips
         item {
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(24.dp),
                 color = pal.s1,
                 border = BorderStroke(1.dp, pal.bd),
                 modifier = Modifier.fillMaxWidth()
@@ -1349,7 +1356,7 @@ private fun GpsStartEndCard(
     val startOdo = gpsState.startOdoKm ?: baseOdometerKm
     val isLive = gpsState.status == GpsTrackingStatus.RUNNING
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = pal.s1,
         border = BorderStroke(1.dp, pal.bd),
         modifier = Modifier.fillMaxWidth()
