@@ -95,20 +95,60 @@ private fun fmtDec(v: Double?, decimals: Int = 1): String {
 @Composable
 internal fun FuelLogReserveHeroBanner(
     summary: VehicleMileageSummary,
-    profile: VehicleProfile,
+    @Suppress("UNUSED_PARAMETER") profile: VehicleProfile,
     fallbackRateKmPerL: Double = 42.0,
+    baselineMode: ReserveBaselineMode = ReserveBaselineMode.ROLLING_3,
+    onSelectBaseline: (ReserveBaselineMode) -> Unit = {},
+    customRateInput: String = "",
+    onCustomRateChange: (String) -> Unit = {},
+    liveOdoInput: String = "",
+    onLiveOdoChange: (String) -> Unit = {},
+    excludedEntryIds: Set<String> = emptySet(),
     modifier: Modifier = Modifier
 ) {
-    val activeRate = summary.latestMileageKmPerL
-        ?: summary.averageMileageKmPerL
-        ?: fallbackRateKmPerL
-    val isEst = summary.latestMileageKmPerL == null && summary.averageMileageKmPerL == null
+    val validRates = remember(summary.entriesWithMetrics, excludedEntryIds) {
+        summary.entriesWithMetrics
+            .filter { it.mileageKmPerL != null && it.entry.id !in excludedEntryIds }
+            .mapNotNull { it.mileageKmPerL }
+    }
+    val customParsed = customRateInput.toDoubleOrNull()?.takeIf { it > 0.0 }
+    val resolvedRateAndLabel = when (baselineMode) {
+        ReserveBaselineMode.CUSTOM -> {
+            if (customParsed != null) customParsed to "km/L custom"
+            else (validRates.firstOrNull() ?: fallbackRateKmPerL) to "km/L est."
+        }
+        ReserveBaselineMode.LAST_LAP -> {
+            val v = validRates.firstOrNull()
+            if (v != null) v to "km/L last" else fallbackRateKmPerL to "km/L est."
+        }
+        ReserveBaselineMode.ALL_TIME -> {
+            val v = validRates.takeIf { it.isNotEmpty() }?.average()
+            if (v != null) v to "km/L all avg" else fallbackRateKmPerL to "km/L est."
+        }
+        ReserveBaselineMode.ROLLING_3 -> {
+            val v = validRates.take(3).takeIf { it.isNotEmpty() }?.average()
+            if (v != null) v to "km/L rolling 3" else fallbackRateKmPerL to "km/L est."
+        }
+    }
+    val activeRate = resolvedRateAndLabel.first
+    val rateSubLabel = resolvedRateAndLabel.second
     val band = ReserveLabStore.computeExpectedReserveBand(
         openLiters = summary.openReserveLiters,
         anchorOdo = summary.openReserveStartOdo,
         rateKmPerL = activeRate
     )
     val expectedRangeKm = if (summary.openReserveLiters > 0.0) summary.openReserveLiters * activeRate else 0.0
+    val liveOdo = liveOdoInput.toDoubleOrNull()?.takeIf { it > 0.0 }
+    val liveCheckText = when {
+        band == null -> "Log a reserve fill to track remaining km"
+        liveOdo == null -> "Enter current odo to check remaining km"
+        liveOdo >= band.third -> "Past expected reserve window — refuel soon"
+        else -> {
+            val remLow = (band.first - liveOdo).coerceAtLeast(0.0)
+            val remHigh = (band.third - liveOdo).coerceAtLeast(0.0)
+            "~${Money.formatNumber(remLow, maxDecimals = 1, grouped = false)} – ${Money.formatNumber(remHigh, maxDecimals = 1, grouped = false)} km left to reserve"
+        }
+    }
 
     Box(
         modifier = modifier
@@ -119,7 +159,7 @@ internal fun FuelLogReserveHeroBanner(
                     colors = listOf(HeroGradStart, HeroGradMid, HeroGradEnd)
                 )
             )
-            .padding(20.dp)
+            .padding(18.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
@@ -129,7 +169,7 @@ internal fun FuelLogReserveHeroBanner(
             ) {
                 Text(
                     text = "EXPECTED RESERVE",
-                    color = CoreColors.Grayscale00.copy(alpha = 0.80f),
+                    color = CoreColors.Grayscale00.copy(alpha = 0.82f),
                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = LedgeKitLetterSpacing.Wider,
@@ -187,13 +227,145 @@ internal fun FuelLogReserveHeroBanner(
                 HeroMiniStatCard(
                     label = "RATE USED",
                     value = fmtDec(activeRate, 1),
-                    sub = if (isEst) "km/L est." else "km/L last",
+                    sub = rateSubLabel,
                     modifier = Modifier.weight(1f)
                 )
                 HeroMiniStatCard(
                     label = "START ODO",
                     value = fmtInt(summary.openReserveStartOdo),
                     sub = "km",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            HorizontalDivider(color = CoreColors.Grayscale00.copy(alpha = 0.18f))
+
+            // Inline baseline selector pills (folded from Reserve Lab)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val modes = listOf(
+                    ReserveBaselineMode.ROLLING_3 to "Rolling 3",
+                    ReserveBaselineMode.ALL_TIME to "All avg",
+                    ReserveBaselineMode.LAST_LAP to "Last fill",
+                    ReserveBaselineMode.CUSTOM to "Custom"
+                )
+                items(modes) { (mode, label) ->
+                    val isSel = baselineMode == mode
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(
+                                if (isSel) CoreColors.Grayscale00
+                                else CoreColors.Grayscale00.copy(alpha = 0.12f)
+                            )
+                            .border(
+                                1.dp,
+                                if (isSel) CoreColors.Grayscale00 else CoreColors.Grayscale00.copy(alpha = 0.24f),
+                                RoundedCornerShape(999.dp)
+                            )
+                            .clickable { onSelectBaseline(mode) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (isSel) HeroGradStart else CoreColors.Grayscale00.copy(alpha = 0.92f),
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
+            if (baselineMode == ReserveBaselineMode.CUSTOM) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(CoreColors.Grayscale00.copy(alpha = 0.14f))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Custom km/L:",
+                        color = CoreColors.Grayscale00.copy(alpha = 0.85f),
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    BasicTextField(
+                        value = customRateInput,
+                        onValueChange = onCustomRateChange,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = TextStyle(
+                            color = CoreColors.Grayscale00,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        cursorBrush = SolidColor(CoreColors.Grayscale00),
+                        modifier = Modifier.weight(1f),
+                        decorationBox = { inner ->
+                            if (customRateInput.isBlank()) {
+                                Text(
+                                    text = "e.g. 44.0",
+                                    color = CoreColors.Grayscale00.copy(alpha = 0.55f),
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize
+                                )
+                            }
+                            inner()
+                        }
+                    )
+                }
+            }
+
+            // Compact Live Odometer check row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(CoreColors.Grayscale100.copy(alpha = 0.18f))
+                    .border(1.dp, CoreColors.Grayscale00.copy(alpha = 0.16f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(92.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(CoreColors.Grayscale00.copy(alpha = 0.16f))
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                ) {
+                    BasicTextField(
+                        value = liveOdoInput,
+                        onValueChange = onLiveOdoChange,
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        textStyle = TextStyle(
+                            color = CoreColors.Grayscale00,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        cursorBrush = SolidColor(CoreColors.Grayscale00),
+                        modifier = Modifier.fillMaxWidth(),
+                        decorationBox = { inner ->
+                            if (liveOdoInput.isBlank()) {
+                                Text(
+                                    text = "Live odo...",
+                                    color = CoreColors.Grayscale00.copy(alpha = 0.65f),
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize
+                                )
+                            }
+                            inner()
+                        }
+                    )
+                }
+                Text(
+                    text = liveCheckText,
+                    color = CoreColors.Grayscale00.copy(alpha = 0.94f),
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
             }

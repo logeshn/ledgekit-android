@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -34,8 +33,6 @@ import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -54,10 +51,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +59,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
@@ -86,6 +79,14 @@ import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.util.Locale
+import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.data.DateTimeFormatters
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material.icons.filled.Delete
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 
 internal data class MileagePalette(
@@ -157,6 +158,7 @@ internal fun resolveFuelCategoryId(
         ?: fallbackId
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LogFuelFillDialog(
     context: Context,
@@ -171,27 +173,32 @@ internal fun LogFuelFillDialog(
     activeWalletId: Long,
     defaultFuelCategoryId: Long,
     editingEntry: FuelFillEntry? = null,
+    gpsCurrentOdoKm: Double = 0.0,
     onRequestSpeedometerScan: () -> Unit,
     onSaveEntry: (FuelFillEntry, TransactionEntity?) -> Unit,
+    onDeleteEntry: ((String) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val pal = mileagePalette()
+    val cs = LedgeKitDesign.colors
     val isEditing = editingEntry != null
+    val isExistingReserveHit = editingEntry != null && editingEntry.isReserve && editingEntry.liters <= 0.0 && editingEntry.amountPaid <= 0.0
     val lastOdo = summary.entriesWithMetrics.firstOrNull {
         it.entry.odometerKm > 0.0 && it.entry.id != editingEntry?.id
     }?.entry?.odometerKm
 
+    var isReserveHitOnly by remember(editingEntry?.id) { mutableStateOf(isExistingReserveHit) }
     var amtStr by remember(editingEntry?.id) {
         mutableStateOf(editingEntry?.let { formatCleanNumber(it.amountPaid) } ?: "")
     }
     var priceStr by remember(editingEntry?.id) {
         mutableStateOf(
-            editingEntry?.let { String.format(Locale.US, "%.2f", it.pricePerLiter) }
+            editingEntry?.takeIf { it.pricePerLiter > 0.0 }?.let { String.format(Locale.US, "%.2f", it.pricePerLiter) }
                 ?: String.format(Locale.US, "%.2f", MileageStore.getLastFuelPrice(context))
         )
     }
     var litersStr by remember(editingEntry?.id) {
-        mutableStateOf(editingEntry?.let { String.format(Locale.US, "%.2f", it.liters) } ?: "")
+        mutableStateOf(editingEntry?.takeIf { it.liters > 0.0 }?.let { String.format(Locale.US, "%.2f", it.liters) } ?: "")
     }
     var editedOrder by remember(editingEntry?.id) {
         mutableStateOf(if (editingEntry != null) listOf("amount", "price") else listOf("price"))
@@ -199,6 +206,7 @@ internal fun LogFuelFillDialog(
     var autoField by remember(editingEntry?.id) {
         mutableStateOf<String?>(if (editingEntry != null) "liters" else null)
     }
+    var manualLitersExpanded by remember(editingEntry?.id) { mutableStateOf(false) }
 
     var tripStr by remember(editingEntry?.id) {
         mutableStateOf(editingEntry?.tripName ?: selectedTripFilter.orEmpty())
@@ -218,7 +226,7 @@ internal fun LogFuelFillDialog(
                     name.substring(idx + 1).trim().takeIf { it.isNotBlank() }
                 } else null
             }
-        (fromLogs + fromCats).distinctBy { it.lowercase(Locale.US) }.take(6)
+        (fromLogs + fromCats).distinctBy { it.lowercase(Locale.US) }.take(5)
     }
     var isReserveFill by remember(editingEntry?.id) { mutableStateOf(editingEntry?.isReserve ?: true) }
     var fullTank by remember(editingEntry?.id) { mutableStateOf(editingEntry?.isFullTank ?: false) }
@@ -232,8 +240,7 @@ internal fun LogFuelFillDialog(
             editingEntry != null && (
                 editingEntry.tripName.isNotBlank() ||
                     editingEntry.note.isNotBlank() ||
-                    editingEntry.missedPreviousFill ||
-                    editingEntry.isFullTank
+                    editingEntry.missedPreviousFill
                 )
         )
     }
@@ -323,641 +330,618 @@ internal fun LogFuelFillDialog(
     val amtVal = amtStr.toDoubleOrNull() ?: 0.0
     val priceVal = priceStr.toDoubleOrNull() ?: 0.0
     val litersVal = litersStr.toDoubleOrNull() ?: 0.0
-    val isCar = selectedVehicle.contains("car", ignoreCase = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val entryMillis = editingEntry?.dateMillis ?: System.currentTimeMillis()
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = pal.s1,
+        unfocusedContainerColor = pal.s1,
+        focusedBorderColor = pal.blue,
+        unfocusedBorderColor = pal.bd,
+        focusedTextColor = pal.t1,
+        unfocusedTextColor = pal.t1,
+        cursorColor = pal.blue
+    )
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+        sheetState = sheetState,
+        containerColor = cs.surfacePrimary,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.borderTertiary) }
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = pal.bg
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+            // Header row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isEditing) "Edit Fill-Up" else "Log Fill-Up",
-                        color = pal.t1,
-                        fontSize = LedgeKitTextStyles.Heading5.fontSize,
+                        text = when {
+                            isEditing && isReserveHitOnly -> "Edit Reserve Hit"
+                            isEditing -> "Edit Fill-Up"
+                            isReserveHitOnly -> "Log Reserve Hit"
+                            else -> "Log Fill-Up"
+                        },
+                        color = cs.textPrimary,
+                        fontSize = LedgeKitTextStyles.Title1.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Enter any two of amount, price and liters. The third fills in automatically.",
-                        color = pal.t2,
-                        fontSize = LedgeKitTextStyles.Body6.fontSize,
-                        lineHeight = LedgeKitTextStyles.Body6.lineHeight
+                        text = String.format(
+                            Locale.US,
+                            "%s · Tank %.1f L · Reserve %.1f L",
+                            selectedVehicle,
+                            selectedProfile.tankCapacityLiters,
+                            selectedProfile.reserveCapacityLiters
+                        ),
+                        color = cs.textSecondary,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize
                     )
                 }
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = pal.s2,
+                    border = BorderStroke(1.dp, pal.bd)
                 ) {
-                    FuelAutoField(
-                        label = "Filled amount ($activeCurrencySymbol)",
-                        value = amtStr,
-                        onValueChange = { raw ->
-                            recomputeThird("amount", sanitizeDecimal(raw), priceStr, litersStr)
-                        },
-                        isAuto = autoField == "amount",
-                        placeholder = "200",
-                        pal = pal
+                    Text(
+                        text = DateTimeFormatters.formatDayMonthYear(entryMillis),
+                        color = pal.t1,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                     )
-                    FuelAutoField(
-                        label = "Price / L ($activeCurrencySymbol)",
-                        value = priceStr,
-                        onValueChange = { raw ->
-                            recomputeThird("price", amtStr, sanitizeDecimal(raw), litersStr)
-                        },
-                        isAuto = autoField == "price",
-                        placeholder = "102.50",
-                        pal = pal
-                    )
-                    FuelAutoField(
-                        label = "Liters",
-                        value = litersStr,
-                        onValueChange = { raw ->
-                            recomputeThird("liters", amtStr, priceStr, sanitizeDecimal(raw))
-                        },
-                        isAuto = autoField == "liters",
-                        placeholder = "1.95",
-                        pal = pal
-                    )
+                }
+            }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Odometer (km)",
-                            color = pal.t2,
-                            fontSize = LedgeKitTextStyles.Body6.fontSize,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        OutlinedTextField(
-                            value = logFillOdoInput,
-                            onValueChange = { onLogFillOdoChange(sanitizeDecimal(it)) },
-                            placeholder = {
-                                Text(
-                                    text = if (lastOdo != null && lastOdo > 0.0) {
-                                        "Last: ${Money.formatNumber(lastOdo)} km"
-                                    } else {
-                                        "e.g. 12500"
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                // Entry Mode Switcher (unifies Fuel Fill-Up + Reserve Hit Only in 1 sheet)
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = pal.s2,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("Fuel Fill-Up" to false, "Reserve Hit Only" to true).forEach { (label, hitMode) ->
+                            val sel = isReserveHitOnly == hitMode
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (sel) pal.s1 else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        isReserveHitOnly = hitMode
+                                        if (hitMode) {
+                                            isReserveFill = true
+                                            fullTank = false
+                                        }
+                                    }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = if (sel) pal.t1 else pal.t2,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Compact Grouped Fuel Math Card
+                if (!isReserveHitOnly) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = pal.s2,
+                        border = BorderStroke(1.dp, pal.bd),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Amount ($activeCurrencySymbol)", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                                    OutlinedTextField(
+                                        value = amtStr,
+                                        onValueChange = { recomputeThird("amount", sanitizeDecimal(it), priceStr, litersStr) },
+                                        placeholder = { Text("200", color = pal.t3) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        textStyle = TextStyle(color = pal.t1, fontSize = LedgeKitTextStyles.Body3.fontSize, fontWeight = FontWeight.SemiBold),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = fieldColors,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Price / L ($activeCurrencySymbol)", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                                    OutlinedTextField(
+                                        value = priceStr,
+                                        onValueChange = { recomputeThird("price", amtStr, sanitizeDecimal(it), litersStr) },
+                                        placeholder = { Text("102.50", color = pal.t3) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        textStyle = TextStyle(color = pal.t1, fontSize = LedgeKitTextStyles.Body3.fontSize, fontWeight = FontWeight.SemiBold),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = fieldColors,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+
+                            if (!manualLitersExpanded) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = pal.s1,
+                                    border = BorderStroke(1.dp, pal.blue.copy(alpha = 0.3f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = if (litersVal > 0.0) "${Money.formatNumber(litersVal, maxDecimals = 2, grouped = false)} L" else "0.00 L",
+                                                color = pal.blue,
+                                                fontSize = LedgeKitTextStyles.Body3.fontSize,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            Surface(shape = RoundedCornerShape(999.dp), color = pal.pbg) {
+                                                Text(
+                                                    text = if (autoField == "liters" || litersVal > 0.0) "Auto" else "Enter 2 values",
+                                                    color = pal.blue,
+                                                    fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "Edit liters",
+                                            color = pal.blue,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.clickable { manualLitersExpanded = true }
+                                        )
+                                    }
+                                }
+                            } else {
+                                OutlinedTextField(
+                                    value = litersStr,
+                                    onValueChange = { recomputeThird("liters", amtStr, priceStr, sanitizeDecimal(it)) },
+                                    label = { Text("Liters (manual)") },
+                                    trailingIcon = {
+                                        Text(
+                                            text = "Auto",
+                                            color = pal.blue,
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier
+                                                .padding(end = 10.dp)
+                                                .clickable {
+                                                    manualLitersExpanded = false
+                                                    recomputeThird("price", amtStr, priceStr, litersStr)
+                                                }
+                                        )
                                     },
-                                    color = pal.t3,
-                                    fontSize = LedgeKitTextStyles.Body3.fontSize
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = fieldColors,
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = onRequestSpeedometerScan) {
+                            }
+                        }
+                    }
+                }
+
+                // Odometer input with GPS quick-fill + OCR Camera
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Odometer (km)", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                    OutlinedTextField(
+                        value = logFillOdoInput,
+                        onValueChange = { onLogFillOdoChange(sanitizeDecimal(it)) },
+                        placeholder = {
+                            Text(
+                                text = if (lastOdo != null && lastOdo > 0.0) "Last: ${Money.formatNumber(lastOdo)} km" else "e.g. 12500",
+                                color = pal.t3
+                            )
+                        },
+                        trailingIcon = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(end = 4.dp)
+                            ) {
+                                if (gpsCurrentOdoKm > 0.0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = pal.s2,
+                                        border = BorderStroke(1.dp, pal.bd),
+                                        modifier = Modifier.clickable {
+                                            onLogFillOdoChange(Money.formatNumber(gpsCurrentOdoKm, maxDecimals = 1, grouped = false))
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "GPS",
+                                            color = pal.blue,
+                                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                                IconButton(onClick = onRequestSpeedometerScan, modifier = Modifier.size(36.dp)) {
                                     Icon(
                                         imageVector = Icons.Default.PhotoCamera,
                                         contentDescription = "Scan Speedometer Photo",
                                         tint = pal.blue,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            },
-                            textStyle = TextStyle(
-                                color = pal.t1,
-                                fontSize = LedgeKitTextStyles.Title2.fontSize,
-                                fontWeight = FontWeight.Medium,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = pal.s1,
-                                unfocusedContainerColor = pal.s1,
-                                focusedBorderColor = pal.blue,
-                                unfocusedBorderColor = pal.bd,
-                                focusedTextColor = pal.t1,
-                                unfocusedTextColor = pal.t1,
-                                cursorColor = pal.blue
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        )
-                    }
-
-                    // City field
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "City",
-                            color = pal.t2,
-                            fontSize = LedgeKitTextStyles.Body6.fontSize,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        OutlinedTextField(
-                            value = cityStr,
-                            onValueChange = { cityStr = it },
-                            placeholder = {
-                                Text(
-                                    text = "e.g. Karur, Chennai",
-                                    color = pal.t3,
-                                    fontSize = LedgeKitTextStyles.Body3.fontSize
-                                )
-                            },
-                            textStyle = TextStyle(
-                                color = pal.t1,
-                                fontSize = LedgeKitTextStyles.Title2.fontSize,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = pal.s1,
-                                unfocusedContainerColor = pal.s1,
-                                focusedBorderColor = pal.blue,
-                                unfocusedBorderColor = pal.bd,
-                                focusedTextColor = pal.t1,
-                                unfocusedTextColor = pal.t1,
-                                cursorColor = pal.blue
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(56.dp)
-                        )
-                        if (citySuggestions.isNotEmpty()) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(citySuggestions) { sug ->
-                                    FilterChip(
-                                        selected = cityStr.trim().equals(sug, ignoreCase = true),
-                                        onClick = {
-                                            cityStr = if (cityStr.trim().equals(sug, ignoreCase = true)) "" else sug
-                                        },
-                                        label = { Text(sug, fontSize = LedgeKitTextStyles.Micro.fontSize) }
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 }
                             }
-                        }
-                    }
-
-                    // Reserve Fill Toggle Card
-                    Surface(
+                        },
+                        textStyle = TextStyle(color = pal.t1, fontSize = LedgeKitTextStyles.Body3.fontSize, fontWeight = FontWeight.SemiBold),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
                         shape = RoundedCornerShape(12.dp),
-                        color = pal.s1,
-                        border = BorderStroke(1.dp, pal.bd),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                isReserveFill = !isReserveFill
-                                if (isReserveFill) fullTank = false
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isCar) "Reserve fill (car was on reserve)" else "Reserve fill (bike was on reserve)",
-                                color = pal.t1,
-                                fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Checkbox(
-                                checked = isReserveFill,
-                                onCheckedChange = {
-                                    isReserveFill = it
-                                    if (it) fullTank = false
-                                },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = pal.blue,
-                                    uncheckedColor = pal.t3
-                                )
-                            )
-                        }
-                    }
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
-                    // More options toggle
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showMoreOptions = !showMoreOptions }
-                            .padding(vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (showMoreOptions) "Hide extra options" else "More options (trip, note, ledger)",
-                            color = pal.blue,
-                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        if (!isEditing) {
-                            Text(
-                                text = if (alsoAddToLedger) "Ledger: On" else "Ledger: Off",
-                                color = pal.t3,
-                                fontSize = LedgeKitTextStyles.Micro.fontSize
-                            )
+                // 3-Pill Fill Condition Selector
+                if (!isReserveHitOnly) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Fill type", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                        val selectedFillMode = when {
+                            isReserveFill -> 0
+                            fullTank -> 2
+                            else -> 1
                         }
-                    }
-
-                    if (showMoreOptions) {
-                        Text(
-                            text = String.format(
-                                Locale.US,
-                                "Tank %.1f L · Reserve %.1f L · Usable %.1f L",
-                                selectedProfile.tankCapacityLiters,
-                                selectedProfile.reserveCapacityLiters,
-                                selectedProfile.usableCapacityLiters
-                            ),
-                            color = pal.t3,
-                            fontSize = LedgeKitTextStyles.Micro.fontSize
-                        )
-                        OutlinedTextField(
-                            value = tripStr,
-                            onValueChange = { tripStr = it },
-                            label = { Text("Trip Name (e.g. Chennai Trip)") },
-                            singleLine = true,
+                        Surface(
                             shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = pal.s1,
-                                unfocusedContainerColor = pal.s1,
-                                focusedBorderColor = pal.blue,
-                                unfocusedBorderColor = pal.bd,
-                                focusedTextColor = pal.t1,
-                                unfocusedTextColor = pal.t1
-                            ),
+                            color = pal.s2,
                             modifier = Modifier.fillMaxWidth()
-                        )
-                        val tripSuggestions = (listOf("Daily Commute") + summary.trips.map { it.tripName }).distinct().take(4)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf("Reserve fill" to 0, "Top-up" to 1, "Full tank" to 2).forEach { (label, mode) ->
+                                    val sel = selectedFillMode == mode
+                                    Surface(
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = if (sel) pal.s1 else Color.Transparent,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                isReserveFill = mode == 0
+                                                fullTank = mode == 2
+                                            }
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(vertical = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                color = if (sel) pal.t1 else pal.t2,
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // City chips + compact input
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("City", color = pal.t2, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                    if (citySuggestions.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(tripSuggestions) { sug ->
+                            items(citySuggestions) { sug ->
                                 FilterChip(
-                                    selected = tripStr.equals(sug, ignoreCase = true),
-                                    onClick = { tripStr = if (tripStr.equals(sug, ignoreCase = true)) "" else sug },
+                                    selected = cityStr.trim().equals(sug, ignoreCase = true),
+                                    onClick = { cityStr = if (cityStr.trim().equals(sug, ignoreCase = true)) "" else sug },
                                     label = { Text(sug, fontSize = LedgeKitTextStyles.Micro.fontSize) }
                                 )
                             }
                         }
-                        OutlinedTextField(
-                            value = noteStr,
-                            onValueChange = { noteStr = it },
-                            label = { Text("Station / Note") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = pal.s1,
-                                unfocusedContainerColor = pal.s1,
-                                focusedBorderColor = pal.blue,
-                                unfocusedBorderColor = pal.bd,
-                                focusedTextColor = pal.t1,
-                                unfocusedTextColor = pal.t1
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    }
+                    OutlinedTextField(
+                        value = cityStr,
+                        onValueChange = { cityStr = it },
+                        placeholder = { Text("e.g. Karur, Chennai", color = pal.t3) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // Collapsible More Details Card
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = pal.s1,
+                    border = BorderStroke(1.dp, pal.bd),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { missedPrevFill = !missedPrevFill }
+                                .clickable { showMoreOptions = !showMoreOptions },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(
-                                checked = missedPrevFill,
-                                onCheckedChange = { missedPrevFill = it },
-                                colors = CheckboxDefaults.colors(checkedColor = pal.blue)
+                            Text(
+                                text = "More details · Trip, note, switches",
+                                color = pal.t1,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            Text("Missed logging a previous fill-up?", fontSize = LedgeKitTextStyles.Body6.fontSize, color = pal.t1)
+                            Text(
+                                text = if (showMoreOptions) "Hide" else "Show",
+                                color = pal.blue,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
-                        if (missedPrevFill) {
+                        if (showMoreOptions) {
+                            val tripSuggestions = (listOf("Daily Commute") + summary.trips.map { it.tripName }).distinct().take(4)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(tripSuggestions) { sug ->
+                                    FilterChip(
+                                        selected = tripStr.equals(sug, ignoreCase = true),
+                                        onClick = { tripStr = if (tripStr.equals(sug, ignoreCase = true)) "" else sug },
+                                        label = { Text(sug, fontSize = LedgeKitTextStyles.Micro.fontSize) }
+                                    )
+                                }
+                            }
                             OutlinedTextField(
-                                value = missedAmtStr,
-                                onValueChange = { missedAmtStr = sanitizeDecimal(it) },
-                                label = { Text("Approx. missed fuel $activeCurrencySymbol (blank to reset)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                value = tripStr,
+                                onValueChange = { tripStr = it },
+                                label = { Text("Trip tag (e.g. Chennai Trip)") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = pal.s1,
-                                    unfocusedContainerColor = pal.s1,
-                                    focusedBorderColor = pal.blue,
-                                    unfocusedBorderColor = pal.bd,
-                                    focusedTextColor = pal.t1,
-                                    unfocusedTextColor = pal.t1
-                                ),
+                                colors = fieldColors,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    fullTank = !fullTank
-                                    if (fullTank) isReserveFill = false
-                                }
-                        ) {
-                            Checkbox(
-                                checked = fullTank,
-                                onCheckedChange = {
-                                    fullTank = it
-                                    if (it) isReserveFill = false
-                                },
-                                colors = CheckboxDefaults.colors(checkedColor = pal.blue)
+                            OutlinedTextField(
+                                value = noteStr,
+                                onValueChange = { noteStr = it },
+                                label = { Text("Station / Note") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth()
                             )
-                            Text("Full tank (tank-to-tank)", fontSize = LedgeKitTextStyles.Body6.fontSize, color = pal.t1)
-                        }
-                        if (!isEditing) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { alsoAddToLedger = !alsoAddToLedger }
-                            ) {
-                                Checkbox(
-                                    checked = alsoAddToLedger,
-                                    onCheckedChange = { alsoAddToLedger = it },
-                                    colors = CheckboxDefaults.colors(checkedColor = pal.blue)
-                                )
-                                Text("Also log as Petrol expense in Ledger", fontSize = LedgeKitTextStyles.Body6.fontSize, color = pal.t1)
+                            if (!isReserveHitOnly) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("Missed a previous fill-up", color = pal.t1, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
+                                        Text("Prevents skewed mileage on this lap", color = pal.t3, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
+                                    }
+                                    Switch(checked = missedPrevFill, onCheckedChange = { missedPrevFill = it })
+                                }
+                                if (missedPrevFill) {
+                                    OutlinedTextField(
+                                        value = missedAmtStr,
+                                        onValueChange = { missedAmtStr = sanitizeDecimal(it) },
+                                        label = { Text("Approx. missed fuel $activeCurrencySymbol (optional)") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = fieldColors,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (!isEditing) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("Sync expense to Ledger", color = pal.t1, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
+                                            Text("Logs Petrol transaction automatically", color = pal.t3, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
+                                        }
+                                        Switch(checked = alsoAddToLedger, onCheckedChange = { alsoAddToLedger = it })
+                                    }
+                                }
                             }
                         }
                     }
                 }
+            }
 
-                // Bottom pinned Cancel / Save pills
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(24.dp),
-                        border = BorderStroke(1.dp, pal.bd),
+            // Sticky Bottom Action Bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isEditing && onDeleteEntry != null && editingEntry != null) {
+                    Surface(
+                        shape = LedgeKitButtonShape,
+                        color = cs.surfaceErrorSubtle,
+                        border = BorderStroke(1.dp, cs.textError.copy(alpha = 0.25f)),
                         modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp),
-                        colors = ledgeKitOutlinedButtonColors()
+                            .size(46.dp)
+                            .clickable { onDeleteEntry(editingEntry.id) }
                     ) {
-                        Text(
-                            text = "Cancel",
-                            color = pal.t1,
-                            fontSize = LedgeKitTextStyles.Body3.fontSize,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete entry",
+                                tint = cs.textError,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                    Button(
-                        onClick = {
-                            val odo = logFillOdoInput.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
-                            if (!Money.isValidAmount(amtVal) || !priceVal.isFinite() || priceVal <= 0.0 || !litersVal.isFinite() || litersVal <= 0.0) {
-                                Toast.makeText(context, "Enter any two valid values among amount, price & liters", Toast.LENGTH_SHORT).show()
+                }
+                Button(
+                    onClick = {
+                        val odo = logFillOdoInput.trim().toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+                        if (isReserveHitOnly) {
+                            if (odo <= 0.0) {
+                                Toast.makeText(context, "Enter a valid odometer reading for the Reserve Hit", Toast.LENGTH_SHORT).show()
                                 return@Button
                             }
-                            val entryTime = editingEntry?.dateMillis ?: System.currentTimeMillis()
-                            val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0) else 0.0
-                            val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
-                            val cleanCity = cityStr.trim()
-                            val entry = if (editingEntry != null) {
+                            val hitEntry = if (editingEntry != null) {
                                 editingEntry.copy(
                                     vehicleName = selectedVehicle,
                                     odometerKm = odo,
-                                    liters = litersVal,
-                                    amountPaid = amtVal,
-                                    pricePerLiter = priceVal,
-                                    isFullTank = fullTank,
-                                    isReserve = isReserveFill,
-                                    note = noteStr.trim(),
+                                    liters = 0.0,
+                                    amountPaid = 0.0,
+                                    pricePerLiter = 0.0,
+                                    isFullTank = false,
+                                    isReserve = true,
+                                    note = noteStr.trim().ifBlank { "Reserve hit anchor" },
                                     tripName = tripStr.trim(),
-                                    missedPreviousFill = missedPrevFill,
-                                    estimatedMissedLiters = missedLitersVal,
-                                    estimatedMissedSpend = missedSpendVal,
-                                    city = cleanCity
+                                    city = cityStr.trim()
                                 )
                             } else {
                                 FuelFillEntry(
                                     vehicleName = selectedVehicle,
-                                    dateMillis = entryTime,
+                                    dateMillis = entryMillis,
                                     odometerKm = odo,
-                                    liters = litersVal,
-                                    amountPaid = amtVal,
-                                    pricePerLiter = priceVal,
-                                    isFullTank = fullTank,
-                                    isReserve = isReserveFill,
-                                    note = noteStr.trim(),
+                                    liters = 0.0,
+                                    amountPaid = 0.0,
+                                    pricePerLiter = 0.0,
+                                    isFullTank = false,
+                                    isReserve = true,
+                                    note = noteStr.trim().ifBlank { "Reserve hit anchor" },
                                     tripName = tripStr.trim(),
-                                    missedPreviousFill = missedPrevFill,
-                                    estimatedMissedLiters = missedLitersVal,
-                                    estimatedMissedSpend = missedSpendVal,
-                                    city = cleanCity
+                                    city = cityStr.trim()
                                 )
                             }
-                            val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
-                            val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - $selectedVehicle"
-                            val ledgerTx = if (isEditing || alsoAddToLedger) {
-                                val odoPrefix = if (odo > 0.0) "Odo: ${Money.formatNumber(odo)} km • " else ""
-                                TransactionEntity(
-                                    walletId = activeWalletId,
-                                    categoryId = resolvedCatId,
-                                    title = ledgerTitle,
-                                    note = odoPrefix + String.format(Locale.US, "%.2f L @ %s%.2f/L", litersVal, activeCurrencySymbol, priceVal) +
-                                        (if (isReserveFill) " • Reserve" else "") +
-                                        (if (cleanCity.isNotBlank()) " • $selectedVehicle" else "") +
-                                        if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
-                                    amount = amtVal,
-                                    type = TxType.EXPENSE,
-                                    dateMillis = entryTime,
-                                    isPaid = true
-                                )
-                            } else null
-                            onSaveEntry(entry, ledgerTx)
-                        },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = pal.blue,
-                            contentColor = CoreColors.Grayscale00
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(52.dp)
-                    ) {
-                        Text(
-                            text = if (isEditing) "Update" else "Save",
-                            fontSize = LedgeKitTextStyles.Body3.fontSize,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
+                            onSaveEntry(hitEntry, null)
+                            return@Button
+                        }
 
-@Composable
-private fun FuelAutoField(
-    label: String,
-    value: String,
-    onValueChange: (String) -> Unit,
-    isAuto: Boolean,
-    placeholder: String,
-    pal: MileagePalette
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                color = pal.t2,
-                fontSize = LedgeKitTextStyles.Body6.fontSize,
-                fontWeight = FontWeight.SemiBold
-            )
-            if (isAuto) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = pal.pbg
-                ) {
-                    Text(
-                        text = "Auto",
-                        color = pal.ptx,
-                        fontSize = LedgeKitTextStyles.Micro.fontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isAuto) {
-                        Modifier.drawBehind {
-                            val strokePx = 1.2.dp.toPx()
-                            val r = 14.dp.toPx()
-                            drawRoundRect(
-                                color = pal.ptx,
-                                cornerRadius = CornerRadius(r, r),
-                                style = Stroke(
-                                    width = strokePx,
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                                )
+                        if (!Money.isValidAmount(amtVal) || !priceVal.isFinite() || priceVal <= 0.0 || !litersVal.isFinite() || litersVal <= 0.0) {
+                            Toast.makeText(context, "Enter any two valid values among amount, price & liters", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        val missedSpendVal = if (missedPrevFill) (missedAmtStr.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 0.0).coerceAtLeast(0.0) else 0.0
+                        val missedLitersVal = if (missedSpendVal > 0.0 && priceVal > 0.0) missedSpendVal / priceVal else 0.0
+                        val cleanCity = cityStr.trim()
+                        val entry = if (editingEntry != null) {
+                            editingEntry.copy(
+                                vehicleName = selectedVehicle,
+                                odometerKm = odo,
+                                liters = litersVal,
+                                amountPaid = amtVal,
+                                pricePerLiter = priceVal,
+                                isFullTank = fullTank,
+                                isReserve = isReserveFill,
+                                note = noteStr.trim(),
+                                tripName = tripStr.trim(),
+                                missedPreviousFill = missedPrevFill,
+                                estimatedMissedLiters = missedLitersVal,
+                                estimatedMissedSpend = missedSpendVal,
+                                city = cleanCity
+                            )
+                        } else {
+                            FuelFillEntry(
+                                vehicleName = selectedVehicle,
+                                dateMillis = entryMillis,
+                                odometerKm = odo,
+                                liters = litersVal,
+                                amountPaid = amtVal,
+                                pricePerLiter = priceVal,
+                                isFullTank = fullTank,
+                                isReserve = isReserveFill,
+                                note = noteStr.trim(),
+                                tripName = tripStr.trim(),
+                                missedPreviousFill = missedPrevFill,
+                                estimatedMissedLiters = missedLitersVal,
+                                estimatedMissedSpend = missedSpendVal,
+                                city = cleanCity
                             )
                         }
-                    } else Modifier
-                )
-        ) {
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                placeholder = { Text(placeholder, color = pal.t3, fontSize = LedgeKitTextStyles.Body3.fontSize) },
-                textStyle = TextStyle(
-                    color = if (isAuto) pal.ptx else pal.t1,
-                    fontSize = LedgeKitTextStyles.Title2.fontSize,
-                    fontWeight = if (isAuto) FontWeight.SemiBold else FontWeight.Medium,
-                    fontFeatureSettings = "tnum"
-                ),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = if (isAuto) pal.pbg else pal.s1,
-                    unfocusedContainerColor = if (isAuto) pal.pbg else pal.s1,
-                    focusedBorderColor = if (isAuto) Color.Transparent else pal.blue,
-                    unfocusedBorderColor = if (isAuto) Color.Transparent else pal.bd,
-                    focusedTextColor = if (isAuto) pal.ptx else pal.t1,
-                    unfocusedTextColor = if (isAuto) pal.ptx else pal.t1,
-                    cursorColor = pal.blue
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun MileageModalDialog(
-    title: String,
-    subtitle: String? = null,
-    onDismiss: () -> Unit,
-    dismissOnClickOutside: Boolean = true,
-    content: @Composable () -> Unit,
-    actions: @Composable (() -> Unit)? = null
-) {
-    val cs = LedgeKitDesign.colors
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            dismissOnBackPress = dismissOnClickOutside,
-            dismissOnClickOutside = dismissOnClickOutside
-        )
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 24.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = cs.surfacePrimary,
-            border = BorderStroke(1.dp, cs.borderPrimary)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
+                        val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - $selectedVehicle"
+                        val ledgerTx = if (isEditing || alsoAddToLedger) {
+                            val odoPrefix = if (odo > 0.0) "Odo: ${Money.formatNumber(odo)} km • " else ""
+                            TransactionEntity(
+                                walletId = activeWalletId,
+                                categoryId = resolvedCatId,
+                                title = ledgerTitle,
+                                note = odoPrefix + String.format(Locale.US, "%.2f L @ %s%.2f/L", litersVal, activeCurrencySymbol, priceVal) +
+                                    (if (isReserveFill) " • Reserve" else "") +
+                                    (if (cleanCity.isNotBlank()) " • $selectedVehicle" else "") +
+                                    if (noteStr.isNotBlank()) " • ${noteStr.trim()}" else "",
+                                amount = amtVal,
+                                type = TxType.EXPENSE,
+                                dateMillis = entryMillis,
+                                isPaid = true
+                            )
+                        } else null
+                        onSaveEntry(entry, ledgerTx)
+                    },
+                    shape = LedgeKitButtonShape,
+                    colors = ledgeKitPrimaryButtonColors(),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                ) {
                     Text(
-                        text = title,
-                        color = cs.textPrimary,
-                        fontSize = LedgeKitTextStyles.Title2.fontSize,
+                        text = when {
+                            isEditing -> "Save changes"
+                            isReserveHitOnly -> "Save Reserve Hit"
+                            else -> "Save Fill-Up"
+                        },
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            color = cs.textSecondary,
-                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                            lineHeight = LedgeKitTextStyles.Caption5.lineHeight
-                        )
-                    }
-                }
-
-                content()
-
-                if (actions != null) {
-                    Spacer(Modifier.height(2.dp))
-                    actions()
                 }
             }
         }
     }
 }
-
-@Composable
-private fun mileageModalFieldColors(pal: MileagePalette) = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = pal.blue,
-    unfocusedBorderColor = pal.bd,
-    focusedContainerColor = pal.s2,
-    unfocusedContainerColor = pal.s2,
-    focusedTextColor = pal.t1,
-    unfocusedTextColor = pal.t1,
-    focusedLabelColor = pal.blue,
-    unfocusedLabelColor = pal.t2,
-    cursorColor = pal.blue
-)
 
 @Composable
 internal fun AddVehicleDialog(

@@ -472,6 +472,7 @@ internal fun MileageCalculatorDialogsHost(
     defaultFuelCategoryId: Long,
     showLogFillDialog: Boolean,
     editingEntry: FuelFillEntry?,
+    gpsCurrentOdoKm: Double = 0.0,
     logFillOdoInput: String,
     onLogFillOdoChange: (String) -> Unit,
     onRequestLogFillScan: () -> Unit,
@@ -512,7 +513,16 @@ internal fun MileageCalculatorDialogsHost(
             activeWalletId = activeWalletId,
             defaultFuelCategoryId = defaultFuelCategoryId,
             editingEntry = editingEntry,
+            gpsCurrentOdoKm = gpsCurrentOdoKm,
             onRequestSpeedometerScan = onRequestLogFillScan,
+            onDeleteEntry = { entryId ->
+                scope.launch {
+                    onEntriesUpdated(MileageStore.deleteEntrySuspend(context, entryId))
+                }
+                onLogFillOdoChange("")
+                onDismissLogFillDialog()
+                Toast.makeText(context, "Fill-up removed", Toast.LENGTH_SHORT).show()
+            },
             onSaveEntry = { entry, ledgerTx ->
                 val wasEditing = editingEntry != null
                 scope.launch {
