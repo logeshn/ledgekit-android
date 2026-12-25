@@ -11,6 +11,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.theme.D3Colors
 
 import kotlinx.coroutines.launch
@@ -793,7 +794,7 @@ internal fun AddSplitExpenseDialog(
                                             totalAmount / selectedMembers.size
                                         } else 0.0
                                         Text(
-                                            text = if (sel) "$currencySymbol${String.format(Locale.US, "%.0f", share)}" else "Skipped",
+                                            text = if (sel) formatINR(share, currencySymbol) else "Skipped",
                                             color = if (sel) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textSecondary,
                                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                             fontWeight = FontWeight.SemiBold
@@ -813,13 +814,13 @@ internal fun AddSplitExpenseDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Assigned $currencySymbol${String.format(Locale.US, "%.0f", assigned)} / $currencySymbol${String.format(Locale.US, "%.0f", totalAmount)}",
+                                text = "Assigned ${formatINR(assigned, currencySymbol)} / ${formatINR(totalAmount, currencySymbol)}",
                                 color = if (abs(remaining) <= 0.5 && totalAmount > 0.0) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textWarning,
                                 fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = if (abs(remaining) <= 0.5) "✓ Balanced" else "Left: $currencySymbol${String.format(Locale.US, "%.0f", remaining)}",
+                                text = if (abs(remaining) <= 0.005) "✓ Balanced" else "Left: ${formatINR(remaining, currencySymbol)}",
                                 color = if (abs(remaining) <= 0.5) LedgeKitDesign.colors.textSuccess else LedgeKitDesign.colors.textError,
                                 fontSize = LedgeKitTextStyles.Micro.fontSize,
                                 fontWeight = FontWeight.SemiBold
@@ -885,7 +886,7 @@ internal fun AddSplitExpenseDialog(
                                         Text(m, color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize)
                                         if (totalAmount > 0.0) {
                                             Text(
-                                                text = "$currencySymbol${String.format(Locale.US, "%.0f", rupeePreview)}",
+                                                text = formatINR(rupeePreview, currencySymbol),
                                                 color = LedgeKitDesign.colors.textSecondary,
                                                 fontSize = LedgeKitTextStyles.Micro.fontSize
                                             )
@@ -943,7 +944,7 @@ internal fun AddSplitExpenseDialog(
                             if (shares.isEmpty() || abs(sum - amt) > 1.0) {
                                 Toast.makeText(
                                     context,
-                                    "Exact amounts ($currencySymbol${String.format(Locale.US, "%.0f", sum)}) must match total ($currencySymbol${String.format(Locale.US, "%.0f", amt)})",
+                                    "Exact amounts (${formatINR(sum, currencySymbol)}) must match total (${formatINR(amt, currencySymbol)})",
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 return@Button
@@ -1017,7 +1018,7 @@ internal fun SettleTransferDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Settle $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)}", fontWeight = FontWeight.SemiBold) },
+        title = { Text("Settle ${formatINR(transfer.amount, currencySymbol)}", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier
@@ -1035,7 +1036,7 @@ internal fun SettleTransferDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Sync to Main Wallet", color = LedgeKitDesign.colors.textPrimary, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (transfer.to.equals("You", ignoreCase = true)) "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Income" else "Logs $currencySymbol${String.format(Locale.US, "%.0f", transfer.amount)} as Expense",
+                                if (transfer.to.equals("You", ignoreCase = true)) "Logs ${formatINR(transfer.amount, currencySymbol)} as Income" else "Logs ${formatINR(transfer.amount, currencySymbol)} as Expense",
                                 color = LedgeKitDesign.colors.textSecondary,
                                 fontSize = LedgeKitTextStyles.Micro.fontSize
                             )

@@ -188,7 +188,7 @@ fun AddTransactionSheet(
                         val msg = buildString {
                             append(if (alreadyHasReceipt) "Receipt scanned" else "Receipt attached")
                             parsed.totalAmountPaise?.let {
-                                append(" • Total $activeCurrencySymbol${String.format(Locale.US, "%.2f", it / 100.0)}")
+                                append(" • Total ${Money.formatPaise(it, activeCurrencySymbol)}")
                             }
                             parsed.merchantName?.let { append(" • $it") }
                         }

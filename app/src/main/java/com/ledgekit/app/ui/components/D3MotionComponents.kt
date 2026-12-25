@@ -132,8 +132,9 @@ fun D3AnimatedMoneyText(
         animationSpec = D3Springs.spec(D3SpringPreset.SETTLE),
         label = "d3AnimatedMoney"
     )
+    val displayValue = if (kotlin.math.abs(animatedAmount - amount.toFloat()) < 0.01f) amount else animatedAmount.toDouble()
     Text(
-        text = "$prefix${formatter(animatedAmount.toDouble())}",
+        text = "$prefix${formatter(displayValue)}",
         modifier = modifier,
         color = color,
         fontSize = fontSize,

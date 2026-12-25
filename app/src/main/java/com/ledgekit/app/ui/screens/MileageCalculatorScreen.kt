@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
@@ -428,7 +429,7 @@ fun MileageCalculatorScreen(
                             MileageStatTile(
                                 label = "Cost / km",
                                 value = costPerKm?.let { String.format(Locale.US, "%s%.2f", currencySymbol, it) } ?: "—",
-                                sub = if (computedDistanceKm > 0.0) String.format(Locale.US, "%.0f km", computedDistanceKm) else "Distance",
+                                sub = if (computedDistanceKm > 0.0) "${Money.formatNumber(computedDistanceKm)} km" else "Distance",
                                 modifier = Modifier.weight(1f)
                             )
                             MileageStatTile(
@@ -801,13 +802,7 @@ fun MileageCalculatorScreen(
                             val e = m.entry
                             fun openEdit() {
                                 editingEntry = e
-                                logFillOdoInput = if (e.odometerKm > 0.0) {
-                                    if (kotlin.math.abs(e.odometerKm - kotlin.math.round(e.odometerKm)) < 0.005) {
-                                        String.format(Locale.US, "%.0f", e.odometerKm)
-                                    } else {
-                                        String.format(Locale.US, "%.1f", e.odometerKm)
-                                    }
-                                } else ""
+                                logFillOdoInput = if (e.odometerKm > 0.0) Money.formatEditable(e.odometerKm) else ""
                                 showLogFillDialog = true
                             }
                             Surface(
@@ -1119,7 +1114,7 @@ fun MileageCalculatorScreen(
                             val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
                             val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - ${newEntry.vehicleName}"
                             val odoPrefix = if (newEntry.odometerKm > 0.0) {
-                                String.format(Locale.US, "Odo: %.0f km • ", newEntry.odometerKm)
+                                "Odo: ${Money.formatNumber(newEntry.odometerKm)} km • "
                             } else ""
                             val ledgerTx = TransactionEntity(
                                 walletId = activeWalletId,
@@ -1266,7 +1261,7 @@ fun MileageCalculatorScreen(
                             val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
                             val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - ${newEntry.vehicleName}"
                             val odoPrefix = if (newEntry.odometerKm > 0.0) {
-                                String.format(Locale.US, "Odo: %.0f km • ", newEntry.odometerKm)
+                                "Odo: ${Money.formatNumber(newEntry.odometerKm)} km • "
                             } else ""
                             val ledgerTx = TransactionEntity(
                                 walletId = activeWalletId,
@@ -1308,6 +1303,6 @@ fun MileageCalculatorScreen(
     }
 }
 
-private fun formatKm(km: Double): String = String.format(Locale.US, "%,.0f", km)
+private fun formatKm(km: Double): String = Money.formatNumber(km, maxDecimals = 2, grouped = true)
 
 private fun formatShortFuelDate(millis: Long): String = SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(millis))

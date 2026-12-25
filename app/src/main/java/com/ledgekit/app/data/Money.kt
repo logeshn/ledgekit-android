@@ -53,22 +53,57 @@ object Money {
     fun sanitizeText(raw: String): String =
         raw.trim().take(MAX_TEXT_LENGTH)
 
-    fun format(amount: Double, symbol: String = "₹"): String {
-        val clean = sanitize(amount)
-        val absVal = kotlin.math.abs(clean)
-        val hasDecimals = kotlin.math.abs(absVal - kotlin.math.round(absVal)) > 0.004
-        val formatLocale = if (symbol == "₹") Locale.Builder().setLanguage("en").setRegion("IN").build() else Locale.US
+    private val IN_LOCALE: Locale = Locale.Builder().setLanguage("en").setRegion("IN").build()
+
+    /**
+     * Formats an exact integer minor-unit amount (paise / cents) with:
+     * - No whole-number rounding (exact paise preserved)
+     * - Max 2 decimal places, dropping trailing zeros (38.00 -> ₹38, 26.10 -> ₹26.1, 26.12 -> ₹26.12, 25.02 -> ₹25.02)
+     * - Indian grouping for ₹ / INR, US grouping for other currencies.
+     */
+    fun formatPaise(paise: Long, symbol: String = "₹"): String {
+        val isInr = symbol.isEmpty() || symbol == "₹" || symbol.equals("INR", ignoreCase = true)
+        val formatLocale = if (isInr) IN_LOCALE else Locale.US
         val nf = NumberFormat.getNumberInstance(formatLocale).apply {
-            if (hasDecimals) {
-                maximumFractionDigits = 2
-                minimumFractionDigits = 2
-            } else {
-                maximumFractionDigits = 0
-                minimumFractionDigits = 0
-            }
+            maximumFractionDigits = 2
+            minimumFractionDigits = 0
+            isGroupingUsed = true
+            roundingMode = RoundingMode.HALF_UP
         }
-        val sign = if (clean < -0.004) "-" else ""
-        return "$sign$symbol${nf.format(absVal)}"
+        val sign = if (paise < 0L) "-" else ""
+        val absDecimal = BigDecimal.valueOf(paise, 2).abs()
+        return "$sign$symbol${nf.format(absDecimal)}"
+    }
+
+    fun format(amount: Double, symbol: String = "₹"): String =
+        formatPaise(toPaise(amount), symbol)
+
+    /** Plain ungrouped decimal string for text-field editing (max 2 decimals, trims trailing zeros). */
+    fun formatEditablePaise(paise: Long): String {
+        val bd = BigDecimal.valueOf(paise, 2).stripTrailingZeros()
+        return if (bd.scale() < 0) bd.setScale(0).toPlainString() else bd.toPlainString()
+    }
+
+    /** Plain ungrouped decimal string for text-field editing (max 2 decimals, trims trailing zeros). */
+    fun formatEditable(amount: Double): String =
+        formatEditablePaise(toPaise(amount))
+
+    /**
+     * Formats any real numeric value (mileage, odometer, distance, fuel liters) with:
+     * - No whole-number rounding (e.g. 0.2 -> "0.2", 74322.45 -> "74,322.45")
+     * - Maximum [maxDecimals] decimal places (capped at 2), dropping trailing zeros.
+     */
+    fun formatNumber(value: Double, maxDecimals: Int = 2, grouped: Boolean = true): String {
+        if (value.isNaN() || value.isInfinite()) return "0"
+        val scale = maxDecimals.coerceIn(0, 2)
+        val bd = BigDecimal.valueOf(value).setScale(scale, RoundingMode.HALF_UP)
+        val nf = NumberFormat.getNumberInstance(Locale.US).apply {
+            maximumFractionDigits = scale
+            minimumFractionDigits = 0
+            isGroupingUsed = grouped
+            roundingMode = RoundingMode.HALF_UP
+        }
+        return nf.format(bd)
     }
 
     fun formatCompact(amount: Double, symbol: String = "₹"): String {

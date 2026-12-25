@@ -53,15 +53,8 @@ object AutoFetchWidgetCommitHelper {
         }
     }
 
-    fun formatAmount(paise: Long, symbol: String = "₹"): String {
-        val rupees = paise.coerceAtLeast(0L) / 100.0
-        val hasFraction = (paise.coerceAtLeast(0L) % 100L) != 0L
-        return if (hasFraction) {
-            String.format(Locale.US, "%s%.2f", symbol, rupees)
-        } else {
-            String.format(Locale.US, "%s%,.0f", symbol, rupees)
-        }
-    }
+    fun formatAmount(paise: Long, symbol: String = "₹"): String =
+        Money.formatPaise(paise.coerceAtLeast(0L), symbol)
 
     fun pickBestWalletId(
         item: PendingCapturedNotification,

@@ -15,7 +15,6 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.abs
 
 data class CategoryReportRow(
     val name: String,
@@ -362,13 +361,6 @@ object MonthlyReportPdfGenerator {
         canvas.drawText(value, x + 12f, y + 46f, valuePaint)
     }
 
-    internal fun formatMoney(paise: Long, currencySymbol: String): String {
-        val sign = if (paise < 0L) "-" else ""
-        val absVal = abs(paise) / 100.0
-        return if (abs(paise) % 100L == 0L) {
-            String.format(Locale.US, "%s%s%,.0f", sign, currencySymbol, absVal)
-        } else {
-            String.format(Locale.US, "%s%s%,.2f", sign, currencySymbol, absVal)
-        }
-    }
+    internal fun formatMoney(paise: Long, currencySymbol: String): String =
+        Money.formatPaise(paise, currencySymbol)
 }

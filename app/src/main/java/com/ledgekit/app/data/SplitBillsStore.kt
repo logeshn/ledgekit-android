@@ -458,11 +458,11 @@ object SplitBillsStore {
         val summary = computeSummary(group)
         val sb = StringBuilder()
         sb.append("🧾 *${group.name}* — Split Bill Summary\n")
-        sb.append("Total Spend: $currencySymbol${String.format(Locale.US, "%.0f", summary.totalSpend)} (${group.members.size} people)\n\n")
+        sb.append("Total Spend: ${Money.format(summary.totalSpend, currencySymbol)} (${group.members.size} people)\n\n")
         if (group.expenses.isNotEmpty()) {
             sb.append("*Expenses:*\n")
             group.expenses.take(15).forEach { e ->
-                sb.append("• ${e.title}: $currencySymbol${String.format(Locale.US, "%.0f", e.amount)} (paid by ${e.paidBy})\n")
+                sb.append("• ${e.title}: ${Money.format(e.amount, currencySymbol)} (paid by ${e.paidBy})\n")
             }
             if (group.expenses.size > 15) {
                 sb.append("• ...and ${group.expenses.size - 15} more\n")
@@ -474,7 +474,7 @@ object SplitBillsStore {
         } else {
             sb.append("*Who Owes Whom:*\n")
             summary.suggestedTransfers.forEach { t ->
-                sb.append("→ ${t.from} pays ${t.to}: $currencySymbol${String.format(Locale.US, "%.0f", t.amount)}\n")
+                sb.append("→ ${t.from} pays ${t.to}: ${Money.format(t.amount, currencySymbol)}\n")
             }
         }
         if (group.upiId.isNotBlank()) {
@@ -503,13 +503,13 @@ object SplitBillsStore {
             summary.suggestedTransfers.joinToString("") { t ->
                 val upiBtn = if (group.upiId.isNotBlank() && t.to.equals("You", ignoreCase = true)) {
                     val upiUrl = buildUpiPayUrl(group.upiId, group.name, t.amount, "${group.name} split")
-                    if (upiUrl != null) "<a class='upi-btn' href='${esc(upiUrl)}'>Pay ${esc(currencySymbol)}${String.format(Locale.US, "%.0f", t.amount)} via UPI</a>" else ""
+                    if (upiUrl != null) "<a class='upi-btn' href='${esc(upiUrl)}'>Pay ${esc(Money.format(t.amount, currencySymbol))} via UPI</a>" else ""
                 } else ""
-                "<div class='transfer-row'><div><strong>${esc(t.from)}</strong> → <strong>${esc(t.to)}</strong></div><div class='amt'>${esc(currencySymbol)}${String.format(Locale.US, "%.0f", t.amount)} $upiBtn</div></div>"
+                "<div class='transfer-row'><div><strong>${esc(t.from)}</strong> → <strong>${esc(t.to)}</strong></div><div class='amt'>${esc(Money.format(t.amount, currencySymbol))} $upiBtn</div></div>"
             }
         }
         val expensesHtml = group.expenses.joinToString("") { e ->
-            "<div class='exp-row'><div><div class='exp-title'>${esc(e.title)}</div><div class='exp-sub'>Paid by ${esc(e.paidBy)} • ${DateTimeFormatters.formatDayMonthYear(e.dateMillis)}</div></div><div class='exp-amt'>${esc(currencySymbol)}${String.format(Locale.US, "%.0f", e.amount)}</div></div>"
+            "<div class='exp-row'><div><div class='exp-title'>${esc(e.title)}</div><div class='exp-sub'>Paid by ${esc(e.paidBy)} • ${DateTimeFormatters.formatDayMonthYear(e.dateMillis)}</div></div><div class='exp-amt'>${esc(Money.format(e.amount, currencySymbol))}</div></div>"
         }
         val balancesHtml = summary.memberBalances.joinToString("") { b ->
             val cls = when {
@@ -518,7 +518,7 @@ object SplitBillsStore {
                 else -> "zero"
             }
             val sign = if (b.netBalance > 0.5) "+" else ""
-            "<div class='bal-row'><span>${esc(b.name)} (paid ${esc(currencySymbol)}${String.format(Locale.US, "%.0f", b.totalPaid)})</span><span class='$cls'>${sign}${esc(currencySymbol)}${String.format(Locale.US, "%.0f", b.netBalance)}</span></div>"
+            "<div class='bal-row'><span>${esc(b.name)} (paid ${esc(Money.format(b.totalPaid, currencySymbol))})</span><span class='$cls'>${sign}${esc(Money.format(b.netBalance, currencySymbol))}</span></div>"
         }
 
         return """<!DOCTYPE html>
@@ -551,7 +551,7 @@ h2{font-size:14px;text-transform:uppercase;letter-spacing:.6px;color:#818CF8;mar
   <div class="card">
     <h1>🧾 ${esc(group.name)}</h1>
     <div class="meta">${group.members.size} members • ${group.expenses.size} expenses${if (group.upiId.isNotBlank()) " • UPI: ${esc(group.upiId)}" else ""}</div>
-    <div class="total">${esc(currencySymbol)}${String.format(Locale.US, "%.0f", summary.totalSpend)}</div>
+    <div class="total">${esc(Money.format(summary.totalSpend, currencySymbol))}</div>
   </div>
   <div class="card">
     <h2>Who Owes Whom</h2>

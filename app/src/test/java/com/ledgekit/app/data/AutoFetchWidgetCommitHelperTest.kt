@@ -22,7 +22,8 @@ class AutoFetchWidgetCommitHelperTest {
         assertEquals("5m ago", AutoFetchWidgetCommitHelper.formatRelativeTime(now - 300_000L, now))
         assertEquals("2h ago", AutoFetchWidgetCommitHelper.formatRelativeTime(now - 7_200_000L, now))
         assertEquals("₹486", AutoFetchWidgetCommitHelper.formatAmount(48_600L, "₹"))
-        assertEquals("₹486.50", AutoFetchWidgetCommitHelper.formatAmount(48_650L, "₹"))
+        assertEquals("₹486.5", AutoFetchWidgetCommitHelper.formatAmount(48_650L, "₹"))
+        assertEquals("₹486.02", AutoFetchWidgetCommitHelper.formatAmount(48_602L, "₹"))
     }
 
     @Test

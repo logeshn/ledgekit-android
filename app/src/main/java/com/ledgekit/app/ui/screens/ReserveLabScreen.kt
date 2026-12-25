@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.LapLoadTag
+import com.ledgekit.app.ui.components.formatINR
+import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.LapRouteTag
 import com.ledgekit.app.data.LapTerrainTag
 import com.ledgekit.app.data.ReserveBaselineMode
@@ -60,7 +62,6 @@ import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitLetterSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
-import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -83,12 +84,12 @@ private val LabHighwayGreen = CoreColors.Green700
 
 private fun fmtInt(v: Double?): String {
     if (v == null) return "—"
-    return NumberFormat.getIntegerInstance(Locale.US).format(v.roundToInt())
+    return Money.formatNumber(v, maxDecimals = 2, grouped = true)
 }
 
 private fun fmtDec(v: Double?, decimals: Int = 1): String {
     if (v == null) return "—"
-    return String.format(Locale.US, "%.${decimals}f", v)
+    return Money.formatNumber(v, maxDecimals = decimals.coerceIn(1, 2), grouped = false)
 }
 
 @Composable
@@ -814,7 +815,7 @@ internal fun ReserveLabTabContent(
                             LabKpiCard(
                                 pal = pal,
                                 title = "Total spent",
-                                value = "$currencySymbol${fmtInt(summary.totalSpendInr)}",
+                                value = formatINR(summary.totalSpendInr, currencySymbol),
                                 unit = "",
                                 valueColor = pal.t1,
                                 footnote = "${fmtDec(summary.totalLiters, 2)} L filled",
@@ -2081,9 +2082,7 @@ internal fun AddReserveLabEventDialog(
         initialFillEvent != null -> LabLogMode.FILL
         else -> LabLogMode.BOTH
     }
-    fun fmtOdoInit(v: Double?): String = if (v == null || v <= 0.0) "" else {
-        if (v % 1.0 == 0.0) String.format(Locale.US, "%.0f", v) else String.format(Locale.US, "%.1f", v)
-    }
+    fun fmtOdoInit(v: Double?): String = if (v == null || v <= 0.0) "" else Money.formatEditable(v)
 
     var mode by remember { mutableStateOf(initialMode) }
     var odoInput by remember { mutableStateOf(fmtOdoInit(baseEvent?.odometerKm)) }
@@ -2096,14 +2095,14 @@ internal fun AddReserveLabEventDialog(
         )
     }
     var amountInput by remember {
-        mutableStateOf(initialFillEvent?.amountInr?.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.0f", it) } ?: "")
+        mutableStateOf(initialFillEvent?.amountInr?.takeIf { it > 0.0 }?.let { Money.formatEditable(it) } ?: "")
     }
     var priceInput by remember {
         val initPrice = initialFillEvent?.pricePerLiter?.takeIf { it > 0.0 } ?: defaultPricePerLiter
-        mutableStateOf(if (initPrice > 0.0) String.format(Locale.US, "%.2f", initPrice) else "108.03")
+        mutableStateOf(if (initPrice > 0.0) Money.formatEditable(initPrice) else "108.03")
     }
     var litersInput by remember {
-        mutableStateOf(initialFillEvent?.liters?.takeIf { it > 0.0 }?.let { String.format(Locale.US, "%.2f", it) } ?: "")
+        mutableStateOf(initialFillEvent?.liters?.takeIf { it > 0.0 }?.let { Money.formatEditable(it) } ?: "")
     }
     var cityInput by remember { mutableStateOf(initialFillEvent?.city?.ifBlank { initialReserveEvent?.city } ?: initialReserveEvent?.city.orEmpty()) }
     var noteInput by remember { mutableStateOf(initialFillEvent?.note?.ifBlank { initialReserveEvent?.note } ?: initialReserveEvent?.note.orEmpty()) }

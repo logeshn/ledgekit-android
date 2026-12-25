@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.data.SplitBillsStore
 import com.ledgekit.app.data.SplitGroup
 import com.ledgekit.app.data.SplitLiveSyncClient
@@ -53,7 +54,6 @@ import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.WalkthroughPrefs
 import com.ledgekit.app.ui.components.WalkthroughStep
 import com.ledgekit.app.data.DateTimeFormatters
-import java.util.Locale
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -265,8 +265,8 @@ fun SplitBillsScreen(
                 item {
                     val yourNet = summary.yourNetBalance
                     val netLabel = when {
-                        yourNet > 0.5 -> "Friends owe you $activeCurrencySymbol${String.format(Locale.US, "%.0f", yourNet)}"
-                        yourNet < -0.5 -> "You owe $activeCurrencySymbol${String.format(Locale.US, "%.0f", abs(yourNet))}"
+                        yourNet > 0.005 -> "Friends owe you ${formatINR(yourNet, activeCurrencySymbol)}"
+                        yourNet < -0.005 -> "You owe ${formatINR(abs(yourNet), activeCurrencySymbol)}"
                         else -> "You are all settled!"
                     }
                     val netColor = when {
@@ -302,7 +302,7 @@ fun SplitBillsScreen(
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(selectedGroup.name, color = heroInk, fontSize = LedgeKitTextStyles.Title1.fontSize, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        "$activeCurrencySymbol${String.format(Locale.US, "%.0f", summary.totalSpend)} total • $netLabel",
+                                        "${formatINR(summary.totalSpend, activeCurrencySymbol)} total • $netLabel",
                                         color = heroMuted,
                                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                         fontWeight = FontWeight.Medium
@@ -462,7 +462,7 @@ fun SplitBillsScreen(
                                                 }
                                             }
                                             Text(
-                                                "$activeCurrencySymbol${String.format(Locale.US, "%.0f", claim.amount)}",
+                                                formatINR(claim.amount, activeCurrencySymbol),
                                                 color = LedgeKitDesign.colors.textWarning,
                                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 fontWeight = FontWeight.SemiBold
@@ -551,7 +551,7 @@ fun SplitBillsScreen(
                                                 fontWeight = FontWeight.SemiBold
                                             )
                                             Text(
-                                                text = "$activeCurrencySymbol${String.format(Locale.US, "%.0f", t.amount)}",
+                                                text = formatINR(t.amount, activeCurrencySymbol),
                                                 color = LedgeKitDesign.colors.textWarning,
                                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
                                                 fontWeight = FontWeight.SemiBold
@@ -624,7 +624,7 @@ fun SplitBillsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        "$activeCurrencySymbol${String.format(Locale.US, "%.0f", exp.amount)}",
+                                        formatINR(exp.amount, activeCurrencySymbol),
                                         color = LedgeKitDesign.colors.textPrimary,
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold

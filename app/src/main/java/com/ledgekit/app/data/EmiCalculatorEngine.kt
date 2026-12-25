@@ -1,7 +1,5 @@
 package com.ledgekit.app.data
 
-import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -182,23 +180,9 @@ object EmiCalculatorEngine {
         )
     }
 
-    fun formatMoneyPaise(paise: Long, symbol: String = "₹"): String {
-        val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
-            isGroupingUsed = true
-        }
-        val sign = if (paise < 0L) "-" else ""
-        val absValue = kotlin.math.abs(paise) / 100.0
-        return "$sign$symbol${formatter.format(absValue)}"
-    }
+    fun formatMoneyPaise(paise: Long, symbol: String = "₹"): String =
+        Money.formatPaise(paise, symbol)
 
-    fun formatCellPaise(paise: Long): String {
-        val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
-            minimumFractionDigits = 2
-            maximumFractionDigits = 2
-            isGroupingUsed = true
-        }
-        return formatter.format(paise / 100.0)
-    }
+    fun formatCellPaise(paise: Long): String =
+        Money.formatPaise(paise, symbol = "")
 }

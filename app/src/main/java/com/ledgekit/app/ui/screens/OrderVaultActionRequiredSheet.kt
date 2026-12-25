@@ -19,11 +19,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.data.OrderVaultStore
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.VaultOrder
 import com.ledgekit.app.data.DateTimeFormatters
-import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
@@ -148,7 +148,7 @@ internal fun OrderVaultActionRequiredSheet(
                                     }
                                     Spacer(Modifier.width(10.dp))
                                     Text(
-                                        "₹${String.format(Locale.US, "%.2f", o.amount)}",
+                                        formatINR(o.amount),
                                         fontWeight = FontWeight.SemiBold,
                                         color = LedgeKitDesign.colors.actionPrimary
                                     )
@@ -170,12 +170,12 @@ internal fun OrderVaultActionRequiredSheet(
                                     consolidatedMatches.forEach { cm ->
                                         val tx = cm.transaction
                                         val peerSummary = if (cm.alreadyLinkedCount > 0) {
-                                            "Matches remaining ₹${String.format(Locale.US, "%.2f", cm.remainingAmount)} (${cm.alreadyLinkedCount} already linked)"
+                                            "Matches remaining ${formatINR(cm.remainingAmount)} (${cm.alreadyLinkedCount} already linked)"
                                         } else {
                                             val peers = cm.orders.drop(1).joinToString(" + ") { p ->
-                                                "₹${String.format(Locale.US, "%.2f", p.amount)} (${p.platform})"
+                                                "${formatINR(p.amount)} (${p.platform})"
                                             }
-                                            "Combines with $peers = ₹${String.format(Locale.US, "%.2f", tx.amount)}"
+                                            "Combines with $peers = ${formatINR(tx.amount)}"
                                         }
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
@@ -190,7 +190,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Caption5.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(
-                                                        "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}",
+                                                        "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ${formatINR(tx.amount)}",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = LedgeKitDesign.colors.textSecondary,
                                                         maxLines = 1,
@@ -278,7 +278,7 @@ internal fun OrderVaultActionRequiredSheet(
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(tx.title.ifBlank { "Untitled Expense" }, fontWeight = FontWeight.SemiBold, fontSize = LedgeKitTextStyles.Caption5.fontSize, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     Text(
-                                                        "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ₹${String.format(Locale.US, "%.2f", tx.amount)}" +
+                                                        "${DateTimeFormatters.formatDateWithYear(tx.dateMillis)} • ${formatINR(tx.amount)}" +
                                                             (if (linkedCount > 0) " • $linkedCount linked" else ""),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = LedgeKitDesign.colors.textSecondary,

@@ -126,14 +126,8 @@ internal fun mileagePalette(): MileagePalette {
     )
 }
 
-private fun formatCleanNumber(v: Double): String {
-    if (v <= 0.0) return ""
-    return if (kotlin.math.abs(v - kotlin.math.round(v)) < 0.005) {
-        String.format(Locale.US, "%.0f", v)
-    } else {
-        String.format(Locale.US, "%.2f", v)
-    }
-}
+private fun formatCleanNumber(v: Double): String =
+    if (v <= 0.0) "" else Money.formatEditable(v)
 
 internal fun resolveFuelCategoryId(
     categories: List<CategoryEntity>,
@@ -416,7 +410,7 @@ internal fun LogFuelFillDialog(
                             placeholder = {
                                 Text(
                                     text = if (lastOdo != null && lastOdo > 0.0) {
-                                        String.format(Locale.US, "Last: %,.0f km", lastOdo)
+                                        "Last: ${Money.formatNumber(lastOdo)} km"
                                     } else {
                                         "e.g. 12500"
                                     },
@@ -767,7 +761,7 @@ internal fun LogFuelFillDialog(
                             val resolvedCatId = resolveFuelCategoryId(categories, cleanCity, defaultFuelCategoryId)
                             val ledgerTitle = if (cleanCity.isNotBlank()) "Petrol - $cleanCity" else "Petrol - $selectedVehicle"
                             val ledgerTx = if (isEditing || alsoAddToLedger) {
-                                val odoPrefix = if (odo > 0.0) String.format(Locale.US, "Odo: %.0f km • ", odo) else ""
+                                val odoPrefix = if (odo > 0.0) "Odo: ${Money.formatNumber(odo)} km • " else ""
                                 TransactionEntity(
                                     walletId = activeWalletId,
                                     categoryId = resolvedCatId,
@@ -1334,7 +1328,7 @@ internal fun AdaptMissedFillDialog(
     val suggestedLiters = metric.autoDetectedMissedLiters ?: 0.0
     val suggestedRupees = if (suggestedLiters > 0.0 && e.pricePerLiter > 0.0) suggestedLiters * e.pricePerLiter else 0.0
     var estSpendInput by remember(metric) {
-        mutableStateOf(if (suggestedRupees > 0.0) String.format(Locale.US, "%.0f", suggestedRupees) else "")
+        mutableStateOf(if (suggestedRupees > 0.0) Money.formatEditable(suggestedRupees) else "")
     }
 
     val subtitleText = if (metric.autoDetectedMissedLiters != null) {

@@ -157,7 +157,7 @@ class LedgeKitWidgetProvider : AppWidgetProvider() {
                 isInr && amount >= 100_000.0 -> String.format(Locale.US, "%s%.1fL", sym, amount / 100_000.0)
                 !isInr && amount >= 1_000_000.0 -> String.format(Locale.US, "%s%.1fM", sym, amount / 1_000_000.0)
                 amount >= 10_000.0 -> String.format(Locale.US, "%s%.1fk", sym, amount / 1_000.0)
-                else -> String.format(Locale.US, "%s%.0f", sym, amount)
+                else -> Money.formatPaise(paise.coerceAtLeast(0L), sym)
             }
         }
     }

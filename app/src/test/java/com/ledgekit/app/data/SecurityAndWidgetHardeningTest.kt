@@ -41,6 +41,8 @@ class SecurityAndWidgetHardeningTest {
     @Test
     fun widgetFormatsExactPaiseWithDynamicCurrency() {
         assertEquals("₹450", LedgeKitWidgetProvider.formatCompactAmount(45_000L, "₹"))
+        assertEquals("₹25.6", LedgeKitWidgetProvider.formatCompactAmount(2_560L, "₹"))
+        assertEquals("₹25.02", LedgeKitWidgetProvider.formatCompactAmount(2_502L, "₹"))
         assertEquals("₹15.0k", LedgeKitWidgetProvider.formatCompactAmount(1_500_000L, "₹"))
         assertEquals("₹1.2L", LedgeKitWidgetProvider.formatCompactAmount(12_000_000L, "₹"))
         assertEquals("$99", LedgeKitWidgetProvider.formatCompactAmount(9_900L, "$"))

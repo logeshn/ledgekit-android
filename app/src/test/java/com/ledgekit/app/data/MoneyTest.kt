@@ -51,10 +51,40 @@ class MoneyTest {
     }
 
     @Test
-    fun format_includesSymbolAndGrouping() {
+    fun format_includesSymbolAndGrouping_withSmartDecimals() {
+        assertEquals("₹38", Money.format(38.0, "₹"))
         assertEquals("₹1,000", Money.format(1000.0, "₹"))
-        assertEquals("₹10.50", Money.format(10.5, "₹"))
+        assertEquals("₹10.5", Money.format(10.5, "₹"))
+        assertEquals("₹25.2", Money.format(25.20, "₹"))
+        assertEquals("₹25.6", Money.format(25.60, "₹"))
+        assertEquals("₹26.1", Money.format(26.10, "₹"))
+        assertEquals("₹26.12", Money.format(26.12, "₹"))
+        assertEquals("₹25.02", Money.format(25.02, "₹"))
         assertEquals("-₹500", Money.format(-500.0, "₹"))
+        assertEquals("-₹25.6", Money.format(-25.60, "₹"))
+        assertEquals("-₹25.02", Money.format(-25.02, "₹"))
+        assertEquals("₹1,25,450.5", Money.format(125450.50, "₹"))
+        assertEquals("₹1,25,450.75", Money.format(125450.75, "₹"))
+        assertEquals("$1,250.5", Money.format(1250.50, "$"))
+    }
+
+    @Test
+    fun formatPaise_andFormatEditable_andFormatNumber_preserveExactDecimals() {
+        assertEquals("₹25.02", Money.formatPaise(2502L, "₹"))
+        assertEquals("₹25.6", Money.formatPaise(2560L, "₹"))
+        assertEquals("₹38", Money.formatPaise(3800L, "₹"))
+        assertEquals("-₹1,25,450.5", Money.formatPaise(-12545050L, "₹"))
+
+        assertEquals("0.2", Money.formatEditable(0.2))
+        assertEquals("25.6", Money.formatEditable(25.60))
+        assertEquals("25.02", Money.formatEditable(25.02))
+        assertEquals("38", Money.formatEditable(38.0))
+        assertEquals("25.6", Money.formatEditablePaise(2560L))
+
+        assertEquals("0.2", Money.formatNumber(0.2))
+        assertEquals("74,322", Money.formatNumber(74322.0))
+        assertEquals("74,322.4", Money.formatNumber(74322.4))
+        assertEquals("74,322.45", Money.formatNumber(74322.45))
     }
 
     @Test

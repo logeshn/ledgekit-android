@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.BillCycle
+import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.data.BillTag
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DateTimeFormatters
@@ -343,7 +344,7 @@ fun RecurringBillsScreen(
                             letterSpacing = LedgeKitLetterSpacing.Wide
                         )
                         Text(
-                            text = "$defaultCurrencySymbol${String.format(Locale.US, "%.0f", monthlyTotal)}",
+                            text = formatINR(monthlyTotal, defaultCurrencySymbol),
                             color = CoreColors.Grayscale00,
                             fontSize = LedgeKitTextStyles.Heading2.fontSize,
                             fontWeight = FontWeight.SemiBold,
@@ -657,7 +658,7 @@ fun RecurringBillsScreen(
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Text(
-                                            text = "$billSym${String.format(Locale.US, "%.0f", bill.amount)}",
+                                            text = formatINR(bill.amount, billSym),
                                             color = p.dangerFg,
                                             fontSize = LedgeKitTextStyles.Body3.fontSize,
                                             fontWeight = FontWeight.SemiBold,
@@ -725,7 +726,7 @@ fun RecurringBillsScreen(
                                                         bills = RecurringBillsStore.upsertBillSuspend(context, updatedBill)
                                                     }
                                                     onLogBillToLedger(tx)
-                                                    val msg = "Logged $billSym${String.format(Locale.US, "%.0f", bill.amount)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}"
+                                                    val msg = "Logged ${formatINR(bill.amount, billSym)} & moved next due to ${DateTimeFormatters.formatDayMonthYear(updatedBill.nextDueMillis)}"
                                                     inlineToast = msg
                                                 }
                                                 .padding(horizontal = 14.dp),

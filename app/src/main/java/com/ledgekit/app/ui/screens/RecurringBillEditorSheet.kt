@@ -73,7 +73,6 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.ui.components.LedgeKitDatePickerDialog
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 import kotlin.math.roundToLong
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -95,7 +94,7 @@ internal fun AddOrEditBillSheet(
     var name by remember { mutableStateOf(initialBill?.name ?: "") }
     var amountText by remember {
         mutableStateOf(
-            initialBill?.amount?.let { if (it > 0) String.format(Locale.US, "%.0f", it) else "" } ?: ""
+            initialBill?.amount?.let { if (it > 0) Money.formatEditable(it) else "" } ?: ""
         )
     }
     var cycle by remember { mutableStateOf(initialBill?.cycle ?: BillCycle.MONTHLY) }

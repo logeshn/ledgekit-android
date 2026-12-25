@@ -58,7 +58,6 @@ import com.ledgekit.app.ui.theme.LedgeKitTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /**
  * Lightweight translucent floating dialog launched directly over the home-screen wallpaper
@@ -121,13 +120,7 @@ private fun AutoFetchQuickEditOverlay(
 
     var title by remember { mutableStateOf(item.merchant) }
     var amountText by remember {
-        val rupees = item.amountPaise / 100.0
-        val initial = if (item.amountPaise % 100L == 0L) {
-            String.format(Locale.US, "%.0f", rupees)
-        } else {
-            String.format(Locale.US, "%.2f", rupees)
-        }
-        mutableStateOf(initial)
+        mutableStateOf(Money.formatEditablePaise(item.amountPaise))
     }
     var txType by remember { mutableStateOf(item.txType) }
     var note by remember {
