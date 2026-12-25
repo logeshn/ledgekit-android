@@ -61,6 +61,7 @@ object WeightTrackerStore {
     private const val KEY_PROFILES = "weight_profiles_json"
     private const val KEY_ROOM_MIGRATED = "room_migrated_v11"
     private const val SHADOW_KEY = "weight_tracker"
+    private const val KEY_INCLUDE_IN_BACKUP = "include_in_full_backup"
 
     private val migrationMutex = Mutex()
     @Volatile
@@ -373,6 +374,36 @@ object WeightTrackerStore {
             val snap = writeSnapshotToRoom(AppDatabase.getInstance(appCtx), parsed)
             mirrorShadow(appCtx, snap)
             snap
+        }
+    }
+
+    fun isIncludedInBackup(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_INCLUDE_IN_BACKUP, true)
+
+    fun setIncludedInBackup(context: Context, included: Boolean) {
+        prefs(context).edit().putBoolean(KEY_INCLUDE_IN_BACKUP, included).apply()
+    }
+
+    suspend fun importEntriesSuspend(
+        context: Context,
+        parsed: WeightImportParseResult,
+        mode: WeightImportMode,
+        targetPerson: String = "Me"
+    ): Pair<WeightTrackerSnapshot, WeightImportApplyStats> {
+        val appCtx = context.applicationContext
+        ensureMigratedToRoomSuspend(appCtx)
+        return withContext(Dispatchers.IO) {
+            val db = AppDatabase.getInstance(appCtx)
+            val current = readSnapshotFromRoom(db.secondaryDao())
+            val (merged, stats) = WeightTransferHelper.applyImport(
+                current = current,
+                incoming = parsed,
+                mode = mode,
+                targetPerson = targetPerson
+            )
+            val persisted = writeSnapshotToRoom(db, merged)
+            mirrorShadow(appCtx, persisted)
+            persisted to stats
         }
     }
 

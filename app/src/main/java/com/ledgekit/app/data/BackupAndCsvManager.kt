@@ -182,9 +182,11 @@ object BackupAndCsvManager {
         root.put("vaultOrders", vArr)
 
         if (context != null) {
-            runCatching {
-                val wtJson = WeightTrackerStore.exportSnapshotJsonSuspend(context)
-                root.put("weightTracker", JSONObject(wtJson))
+            if (WeightTrackerStore.isIncludedInBackup(context)) {
+                runCatching {
+                    val wtJson = WeightTrackerStore.exportSnapshotJsonSuspend(context)
+                    root.put("weightTracker", JSONObject(wtJson))
+                }
             }
             runCatching {
                 val bills = RecurringBillsStore.loadBillsSuspend(context)

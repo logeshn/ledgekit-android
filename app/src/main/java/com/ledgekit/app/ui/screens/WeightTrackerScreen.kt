@@ -1,7 +1,11 @@
 package com.ledgekit.app.ui.screens
 
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,7 +76,10 @@ import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.data.WeightEntry
 import com.ledgekit.app.data.WeightPersonProfile
 import com.ledgekit.app.data.WeightTrackerSnapshot
+import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.WeightImportMode
 import com.ledgekit.app.data.WeightTrackerStore
+import com.ledgekit.app.data.WeightTransferHelper
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.FeatureWalkthroughDialog
 import com.ledgekit.app.ui.components.TactileVelocityTokens
@@ -119,6 +127,122 @@ fun WeightTrackerScreen(
     var showGuide by remember { mutableStateOf(false) }
     var shadowSavedAt by remember { mutableLongStateOf(0L) }
     var dailyDriveEnabled by remember { mutableStateOf(false) }
+    var activeSection by rememberSaveable { mutableIntStateOf(0) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
+    var importMode by remember { mutableStateOf(WeightImportMode.ADD) }
+    var includeInBackup by remember { mutableStateOf(true) }
+
+    val importFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val fileName = context.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0 && c.moveToFirst()) c.getString(idx) else null
+                    }.orEmpty().lowercase(Locale.US)
+                    val mime = context.contentResolver.getType(uri).orEmpty().lowercase(Locale.US)
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: error("Could not read selected file")
+                    val parsed = when {
+                        fileName.endsWith(".xlsx") || mime.contains("spreadsheetml") ->
+                            WeightTransferHelper.parseXlsx(bytes, defaultPerson = selectedPerson)
+                        fileName.endsWith(".json") || mime.contains("json") ->
+                            WeightTransferHelper.parseJson(bytes.toString(Charsets.UTF_8), defaultPerson = selectedPerson)
+                        else ->
+                            WeightTransferHelper.parseCsv(bytes.toString(Charsets.UTF_8), defaultPerson = selectedPerson)
+                    }
+                    if (parsed.entries.isEmpty()) {
+                        error("No valid weight rows found in file")
+                    }
+                    WeightTrackerStore.importEntriesSuspend(
+                        context = context,
+                        parsed = parsed,
+                        mode = importMode,
+                        targetPerson = selectedPerson
+                    )
+                }
+            }
+            result.onSuccess { (updatedSnap, stats) ->
+                snapshot = updatedSnap
+                shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
+                showSettingsSheet = false
+                val msg = if (importMode == WeightImportMode.REPLACE) {
+                    "Replaced ${stats.replacedCount} entries with ${stats.importedCount} imported"
+                } else {
+                    val dupNote = if (stats.skippedDuplicates > 0) " (${stats.skippedDuplicates} duplicates skipped)" else ""
+                    "Added ${stats.importedCount} entries$dupNote"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }.onFailure { err ->
+                Toast.makeText(context, err.message ?: "Import failed", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val csv = WeightTransferHelper.exportCsv(analytics.entriesAsc)
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Could not write CSV file")
+                }
+            }
+            Toast.makeText(
+                context,
+                if (res.isSuccess) "Exported ${analytics.entryCount} entries as CSV" else "CSV export failed",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val exportExcelLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = WeightTransferHelper.exportXlsxBytes(analytics.entriesAsc)
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        ?: error("Could not write Excel file")
+                }
+            }
+            Toast.makeText(
+                context,
+                if (res.isSuccess) "Exported ${analytics.entryCount} entries as Excel" else "Excel export failed",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val res = withContext(Dispatchers.IO) {
+                runCatching {
+                    val json = WeightTransferHelper.exportJson(snapshot)
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Could not write JSON file")
+                }
+            }
+            Toast.makeText(
+                context,
+                if (res.isSuccess) "Exported My Weight JSON" else "JSON export failed",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
 
     LaunchedEffect(Unit) {
         showGuide = !WalkthroughPrefs.hasSeenSuspend(context, "weight_tracker")
@@ -130,6 +254,9 @@ fun WeightTrackerScreen(
         shadowSavedAt = withContext(Dispatchers.IO) { WeightTrackerStore.lastShadowBackupMillis(context) }
         dailyDriveEnabled = withContext(Dispatchers.IO) {
             SpendAlertManager.getAutoBackupFrequency(context) == AutoBackupFrequency.DAILY
+        }
+        includeInBackup = withContext(Dispatchers.IO) {
+            WeightTrackerStore.isIncludedInBackup(context)
         }
     }
 
@@ -193,6 +320,13 @@ fun WeightTrackerScreen(
                             imageVector = Icons.Outlined.CloudUpload,
                             contentDescription = "Sync to Google Drive",
                             tint = if (isDriveConnected) accent else cs.textTertiary
+                        )
+                    }
+                    IconButton(onClick = { showSettingsSheet = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.Settings,
+                            contentDescription = "My Weight Settings",
+                            tint = cs.textPrimary
                         )
                     }
                     IconButton(onClick = { showGuide = true }) {
@@ -295,6 +429,54 @@ fun WeightTrackerScreen(
                 }
             }
 
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = cs.surfaceSecondary,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf("Track" to 0, "Insights" to 1).forEach { (label, idx) ->
+                            val sel = activeSection == idx
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (sel) accent else cs.surfaceSecondary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(36.dp)
+                                    .clickable { activeSection = idx }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        color = if (sel) CoreColors.Grayscale00 else cs.textSecondary,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (activeSection == 1) {
+                item {
+                    WeightInsightsContent(
+                        analytics = analytics,
+                        selectedProfile = selectedProfile,
+                        rangeDays = rangeDays,
+                        onSelectRange = { rangeDays = it },
+                        accent = accent,
+                        accentSoft = accentSoft
+                    )
+                }
+            } else {
             item {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -564,6 +746,7 @@ fun WeightTrackerScreen(
                     }
                 )
             }
+            }
         }
     }
 
@@ -681,6 +864,55 @@ fun WeightTrackerScreen(
                 scope.launch { WalkthroughPrefs.markSeenSuspend(context, "weight_tracker") }
                 showGuide = false
             }
+        )
+    }
+
+    if (showSettingsSheet) {
+        val personEntryCount = snapshot.entries.count {
+            it.personName.equals(selectedPerson, ignoreCase = true)
+        }
+        WeightSettingsSheet(
+            selectedPerson = selectedPerson,
+            existingEntryCount = personEntryCount,
+            importMode = importMode,
+            includeInBackup = includeInBackup,
+            accent = accent,
+            onSelectImportMode = { importMode = it },
+            onImportFileClick = {
+                importFileLauncher.launch(
+                    arrayOf(
+                        "text/csv",
+                        "text/comma-separated-values",
+                        "text/plain",
+                        "application/json",
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        "application/vnd.ms-excel",
+                        "*/*"
+                    )
+                )
+            },
+            onExportCsvClick = {
+                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), includeTime = false)
+                exportCsvLauncher.launch("LedgeKit_Weight_${selectedPerson}_$stamp.csv")
+            },
+            onExportExcelClick = {
+                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), includeTime = false)
+                exportExcelLauncher.launch("LedgeKit_Weight_${selectedPerson}_$stamp.xlsx")
+            },
+            onExportJsonClick = {
+                val stamp = DateTimeFormatters.formatCompactTimestamp(System.currentTimeMillis(), includeTime = false)
+                exportJsonLauncher.launch("LedgeKit_Weight_$stamp.json")
+            },
+            onToggleIncludeInBackup = { enabled ->
+                includeInBackup = enabled
+                WeightTrackerStore.setIncludedInBackup(context, enabled)
+                Toast.makeText(
+                    context,
+                    if (enabled) "My Weight included in LedgeKit data backups" else "My Weight excluded from LedgeKit backups",
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
+            onDismiss = { showSettingsSheet = false }
         )
     }
 }
