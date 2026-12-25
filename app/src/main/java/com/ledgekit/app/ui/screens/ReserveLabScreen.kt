@@ -1168,13 +1168,13 @@ internal fun ReserveLabTabContent(
                                     modifier = Modifier.size(32.dp)
                                 )
                                 Text(
-                                    text = "No Reserve Lab events yet",
+                                    text = "No fuel events yet",
                                     color = pal.t1,
                                     fontSize = LedgeKitTextStyles.Body6.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = "Tap + Add Event to log Reserve Hits and Fill-Ups. Fill-Ups sync to Fuel Log & Ledger when enabled.",
+                                    text = "Tap + Add Event to log Reserve Hits and Fill-Ups. Fill-Ups sync to Expense Ledger when enabled.",
                                     color = pal.t2,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     textAlign = TextAlign.Center
@@ -1892,22 +1892,30 @@ private fun TimelineEventRow(
 
             // Fuel & Spend row or No-fill note
             if (fillEvent != null) {
+                val fuelDetailText = when {
+                    fillEvent.liters > 0.0 && fillEvent.pricePerLiter > 0.0 ->
+                        "${fmtDec(fillEvent.liters, 2)} L @ $currencySymbol${fmtDec(fillEvent.pricePerLiter, 2)}"
+                    fillEvent.liters > 0.0 -> "${fmtDec(fillEvent.liters, 2)} L"
+                    else -> "Fuel logged"
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "${fmtDec(fillEvent.liters, 2)} L @ $currencySymbol${fmtDec(fillEvent.pricePerLiter, 2)}",
+                        text = fuelDetailText,
                         color = pal.t2,
                         fontSize = LedgeKitTextStyles.Body6.fontSize
                     )
-                    Text(
-                        text = "$currencySymbol${fillEvent.amountInr.roundToInt()}",
-                        color = pal.t1,
-                        fontSize = LedgeKitTextStyles.Body3.fontSize,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    if (fillEvent.amountInr > 0.0) {
+                        Text(
+                            text = "$currencySymbol${fillEvent.amountInr.roundToInt()}",
+                            color = pal.t1,
+                            fontSize = LedgeKitTextStyles.Body3.fontSize,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
 
                 val noteText = fillEvent.note.ifBlank { reserveEvent?.note.orEmpty() }
@@ -1921,7 +1929,7 @@ private fun TimelineEventRow(
 
                 if (isSynced) {
                     Text(
-                        text = "● Synced to Fuel Log",
+                        text = "● Synced to Expense Ledger",
                         color = TimelineSyncedGreen,
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.SemiBold
@@ -1939,7 +1947,7 @@ private fun TimelineEventRow(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "Copy to Fuel Log",
+                            text = "Sync to Expense Ledger",
                             color = TimelineBlue,
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.SemiBold
@@ -2233,6 +2241,7 @@ internal fun AddReserveLabEventDialog(
     pal: MileagePalette,
     vehicleName: String,
     defaultPricePerLiter: Double,
+    defaultCity: String = "",
     lastKnownOdo: Double?,
     currencySymbol: String,
     initialAutoSyncFuelLog: Boolean,
@@ -2266,12 +2275,17 @@ internal fun AddReserveLabEventDialog(
     }
     var priceInput by remember {
         val initPrice = initialFillEvent?.pricePerLiter?.takeIf { it > 0.0 } ?: defaultPricePerLiter
-        mutableStateOf(if (initPrice > 0.0) Money.formatEditable(initPrice) else "108.03")
+        mutableStateOf(if (initPrice > 0.0) Money.formatEditable(initPrice) else "")
     }
     var litersInput by remember {
         mutableStateOf(initialFillEvent?.liters?.takeIf { it > 0.0 }?.let { Money.formatEditable(it) } ?: "")
     }
-    var cityInput by remember { mutableStateOf(initialFillEvent?.city?.ifBlank { initialReserveEvent?.city } ?: initialReserveEvent?.city.orEmpty()) }
+    var cityInput by remember {
+        val initCity = initialFillEvent?.city?.ifBlank { initialReserveEvent?.city }
+            ?: initialReserveEvent?.city?.takeIf { it.isNotBlank() }
+            ?: if (isEditing) "" else defaultCity
+        mutableStateOf(initCity)
+    }
     var noteInput by remember { mutableStateOf(initialFillEvent?.note?.ifBlank { initialReserveEvent?.note } ?: initialReserveEvent?.note.orEmpty()) }
     var tagsExpanded by remember { mutableStateOf(false) }
 
@@ -2484,7 +2498,7 @@ internal fun AddReserveLabEventDialog(
                             pal = pal,
                             label = "Price / L",
                             value = priceInput,
-                            placeholder = "108.03",
+                            placeholder = "Optional",
                             keyboardType = KeyboardType.Decimal,
                             onValueChange = {
                                 priceInput = it
@@ -2492,25 +2506,27 @@ internal fun AddReserveLabEventDialog(
                             },
                             modifier = Modifier.weight(1f)
                         )
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = cs.surfaceSecondary,
-                            modifier = Modifier.weight(0.85f)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text("Liters", color = cs.textSecondary, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    text = litersInput.takeIf { it.isNotBlank() }?.let { "$it L" } ?: "—",
-                                    color = cs.textPrimary,
-                                    fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
+                        CompactInputBox(
+                            pal = pal,
+                            label = "Liters",
+                            value = litersInput,
+                            placeholder = "—",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = {
+                                litersInput = it
+                                val l = it.toDoubleOrNull()
+                                val p = priceInput.toDoubleOrNull()
+                                val a = amountInput.toDoubleOrNull()
+                                if (l != null && l > 0.0) {
+                                    if (p != null && p > 0.0) {
+                                        amountInput = Money.formatEditable(l * p)
+                                    } else if (a != null && a > 0.0) {
+                                        priceInput = Money.formatEditable(a / l)
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(0.9f)
+                        )
                     }
                 }
 
@@ -2569,9 +2585,9 @@ internal fun AddReserveLabEventDialog(
                 ) {
                     CompactInputBox(
                         pal = pal,
-                        label = "City",
+                        label = "City (optional)",
                         value = cityInput,
-                        placeholder = "Karur",
+                        placeholder = "Optional",
                         keyboardType = KeyboardType.Text,
                         smallText = true,
                         onValueChange = { cityInput = it },
@@ -2662,13 +2678,13 @@ internal fun AddReserveLabEventDialog(
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(
-                                    text = "Add to Fuel Log & Ledger",
+                                    text = "Add to Expense Ledger",
                                     color = cs.textPrimary,
                                     fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = if (syncToFuelLog) "Creates $previewTitle" else "Keep inside Reserve Lab only",
+                                    text = if (syncToFuelLog) "Creates $previewTitle" else "Keep in Fuel Log only",
                                     color = if (syncToFuelLog) cs.textSuccess else cs.textSecondary,
                                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.Medium
@@ -2689,7 +2705,7 @@ internal fun AddReserveLabEventDialog(
                     odoVal
                 }
                 val fillValid = if (includeFill) {
-                    (amountInput.toDoubleOrNull() ?: 0.0) > 0.0 && (litersInput.toDoubleOrNull() ?: 0.0) > 0.0
+                    (amountInput.toDoubleOrNull() ?: 0.0) > 0.0 || (litersInput.toDoubleOrNull() ?: 0.0) > 0.0
                 } else true
                 val canSave = odoVal != null && odoVal > 0.0 && fillValid && (!includeFill || (fillOdoVal != null && fillOdoVal > 0.0))
 
