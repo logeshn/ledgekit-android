@@ -11,8 +11,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.location.GnssStatus
 import android.location.Location
-import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Handler
@@ -20,6 +20,12 @@ import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.ledgekit.app.MainActivity
 import com.ledgekit.app.R
 import com.ledgekit.app.data.GpsOdometerStore
@@ -44,6 +50,8 @@ data class GpsTrackingSnapshot(
     val tripKm: Double = 0.0,
     val elapsedSec: Long = 0L,
     val accuracyMeters: Float? = null,
+    val satellitesInUse: Int = 0,
+    val satellitesTotal: Int = 0,
     val startOdoKm: Double? = null,
     val startTimeMillis: Long? = null,
     val startLat: Double? = null,
@@ -55,17 +63,20 @@ data class GpsTrackingSnapshot(
 )
 
 /**
- * Foreground service that tracks real driven distance strictly via GPS_PROVIDER
- * so screen-off / pocket rides remain accurate without GPS+Network ping-pong drift.
+ * Foreground service that tracks real driven distance via Play Services FusedLocationProviderClient
+ * (PRIORITY_HIGH_ACCURACY + WGS84 Location.distanceTo + 4-stage noise rejection) and monitors
+ * live GNSS satellite lock count via GnssStatus.Callback.
  */
 class GpsTrackingService : Service() {
 
+    private var fusedClient: FusedLocationProviderClient? = null
     private var locationManager: LocationManager? = null
     private var lastAcceptedLocation: Location? = null
     private var baselineKmPerL: Double = 45.0
     private var fuelUsedLiters: Double? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var timerRunning = false
+    private var gnssRegistered = false
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -83,70 +94,96 @@ class GpsTrackingService : Service() {
         }
     }
 
-    private val gpsListener = object : LocationListener {
-        override fun onLocationChanged(location: Location) {
+    private val gnssCallback = object : GnssStatus.Callback() {
+        override fun onSatelliteStatusChanged(status: GnssStatus) {
+            val total = status.satelliteCount
+            var used = 0
+            for (i in 0 until total) {
+                if (status.usedInFix(i)) used++
+            }
             val cur = _snapshot.value
-            if (cur.status != GpsServiceStatus.RUNNING) return
-
-            val prev = lastAcceptedLocation
-            var addedKm = 0.0
-            if (prev != null) {
-                val deltaNanos = location.elapsedRealtimeNanos - prev.elapsedRealtimeNanos
-                if (deltaNanos <= 0L) return
-                val elapsedSec = deltaNanos / 1_000_000_000.0
-                val stepKm = GpsOdometerStore.haversineKm(
-                    prev.latitude,
-                    prev.longitude,
-                    location.latitude,
-                    location.longitude
+            if (cur.satellitesInUse != used || cur.satellitesTotal != total) {
+                _snapshot.value = cur.copy(
+                    satellitesInUse = used,
+                    satellitesTotal = total
                 )
-                val chipSpeedMps = if (location.hasSpeed()) location.speed else null
-                if (GpsOdometerStore.shouldAcceptGpsStep(
-                        stepKm = stepKm,
-                        accuracyMeters = location.accuracy,
-                        elapsedDeltaSec = elapsedSec,
-                        reportedSpeedMps = chipSpeedMps
-                    )
-                ) {
-                    addedKm = stepKm
-                    lastAcceptedLocation = location
-                }
-            } else if (location.accuracy <= GpsOdometerStore.MAX_ACCEPTABLE_ACCURACY_M) {
+            }
+        }
+
+        override fun onStopped() {
+            val cur = _snapshot.value
+            if (cur.satellitesInUse != 0 || cur.satellitesTotal != 0) {
+                _snapshot.value = cur.copy(satellitesInUse = 0, satellitesTotal = 0)
+            }
+        }
+    }
+
+    private val locationCallback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) {
+            for (loc in result.locations) {
+                handleLocation(loc)
+            }
+        }
+    }
+
+    private fun handleLocation(location: Location) {
+        val cur = _snapshot.value
+        if (cur.status != GpsServiceStatus.RUNNING) return
+
+        val prev = lastAcceptedLocation
+        var addedKm = 0.0
+        if (prev != null) {
+            val deltaNanos = location.elapsedRealtimeNanos - prev.elapsedRealtimeNanos
+            if (deltaNanos <= 0L) return
+            val elapsedSec = deltaNanos / 1_000_000_000.0
+            val stepKm = prev.distanceTo(location).toDouble() / 1000.0
+            val chipSpeedMps = if (location.hasSpeed()) location.speed else null
+            if (GpsOdometerStore.shouldAcceptGpsStep(
+                    stepKm = stepKm,
+                    accuracyMeters = location.accuracy,
+                    elapsedDeltaSec = elapsedSec,
+                    reportedSpeedMps = chipSpeedMps
+                )
+            ) {
+                addedKm = stepKm
                 lastAcceptedLocation = location
             }
-
-            val speedKmh = if (location.hasSpeed() && location.speed >= 0.6f) {
-                (location.speed * 3.6).coerceIn(0.0, 220.0)
-            } else {
-                0.0
-            }
-            val nextTripKm = cur.tripKm + addedKm
-            val isCar = cur.vehicleName.contains("car", ignoreCase = true)
-            val ecoMin = if (isCar) 55.0 else 38.0
-            val ecoMax = if (isCar) 85.0 else 62.0
-            val reading = GpsOdometerStore.computeLiveMileage(
-                tripKm = nextTripKm,
-                fuelLiters = fuelUsedLiters,
-                currentSpeedKmh = speedKmh,
-                baselineKmPerL = baselineKmPerL,
-                ecoMinKmh = ecoMin,
-                ecoMaxKmh = ecoMax,
-                isTrackingActive = true
-            )
-            val next = cur.copy(
-                currentSpeedKmh = speedKmh,
-                maxSpeedKmh = max(cur.maxSpeedKmh, speedKmh),
-                tripKm = nextTripKm,
-                accuracyMeters = location.accuracy,
-                startLat = cur.startLat ?: if (location.accuracy <= GpsOdometerStore.MAX_ACCEPTABLE_ACCURACY_M) location.latitude else null,
-                startLng = cur.startLng ?: if (location.accuracy <= GpsOdometerStore.MAX_ACCEPTABLE_ACCURACY_M) location.longitude else null,
-                endLat = if (location.accuracy <= GpsOdometerStore.MAX_ACCEPTABLE_ACCURACY_M) location.latitude else cur.endLat,
-                endLng = if (location.accuracy <= GpsOdometerStore.MAX_ACCEPTABLE_ACCURACY_M) location.longitude else cur.endLng,
-                speedHistory = (cur.speedHistory + speedKmh).takeLast(24),
-                mileageHistory = (cur.mileageHistory + (reading.kmPerL ?: baselineKmPerL)).takeLast(24)
-            )
-            _snapshot.value = next
+        } else if (location.accuracy <= GpsOdometerStore.MAX_ACCEPTABLE_ACCURACY_M) {
+            lastAcceptedLocation = location
         }
+
+        val speedKmh = if (location.hasSpeed() && location.speed >= 0.6f) {
+            (location.speed * 3.6).coerceIn(0.0, 220.0)
+        } else {
+            0.0
+        }
+        val nextTripKm = cur.tripKm + addedKm
+        val isCar = cur.vehicleName.contains("car", ignoreCase = true)
+        val ecoMin = if (isCar) 55.0 else 38.0
+        val ecoMax = if (isCar) 85.0 else 62.0
+        val reading = GpsOdometerStore.computeLiveMileage(
+            tripKm = nextTripKm,
+            fuelLiters = fuelUsedLiters,
+            currentSpeedKmh = speedKmh,
+            baselineKmPerL = baselineKmPerL,
+            ecoMinKmh = ecoMin,
+            ecoMaxKmh = ecoMax,
+            isTrackingActive = true
+        )
+        val isAccurate = location.accuracy <= GpsOdometerStore.MAX_ACCEPTABLE_ACCURACY_M
+        val next = cur.copy(
+            currentSpeedKmh = speedKmh,
+            maxSpeedKmh = max(cur.maxSpeedKmh, speedKmh),
+            tripKm = nextTripKm,
+            accuracyMeters = location.accuracy,
+            startLat = cur.startLat ?: if (isAccurate) location.latitude else null,
+            startLng = cur.startLng ?: if (isAccurate) location.longitude else null,
+            endLat = if (isAccurate) location.latitude else cur.endLat,
+            endLng = if (isAccurate) location.longitude else cur.endLng,
+            speedHistory = (cur.speedHistory + speedKmh).takeLast(24),
+            mileageHistory = (cur.mileageHistory + (reading.kmPerL ?: baselineKmPerL)).takeLast(24)
+        )
+        _snapshot.value = next
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -208,28 +245,44 @@ class GpsTrackingService : Service() {
     }
 
     @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
     private fun startGpsUpdates() {
         val fine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
         if (!fine) return
-        val lm = (locationManager ?: getSystemService(Context.LOCATION_SERVICE) as? LocationManager)
-            .also { locationManager = it } ?: return
+
+        val client = (fusedClient ?: LocationServices.getFusedLocationProviderClient(this))
+            .also { fusedClient = it }
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
+            .setMinUpdateIntervalMillis(500L)
+            .setMinUpdateDistanceMeters(3f)
+            .setWaitForAccurateLocation(true)
+            .build()
         runCatching {
-            lm.removeUpdates(gpsListener)
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(
-                    LocationManager.GPS_PROVIDER,
-                    1000L,
-                    3f,
-                    gpsListener,
-                    Looper.getMainLooper()
-                )
+            client.removeLocationUpdates(locationCallback)
+            client.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+        }
+
+        val lm = (locationManager ?: getSystemService(Context.LOCATION_SERVICE) as? LocationManager)
+            .also { locationManager = it }
+        if (lm != null && !gnssRegistered) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    lm.registerGnssStatusCallback(mainExecutor, gnssCallback)
+                } else {
+                    lm.registerGnssStatusCallback(gnssCallback, mainHandler)
+                }
+                gnssRegistered = true
             }
         }
     }
 
     private fun stopGpsUpdates() {
-        runCatching { locationManager?.removeUpdates(gpsListener) }
+        runCatching { fusedClient?.removeLocationUpdates(locationCallback) }
+        if (gnssRegistered) {
+            runCatching { locationManager?.unregisterGnssStatusCallback(gnssCallback) }
+            gnssRegistered = false
+        }
     }
 
     private fun startTimer() {
@@ -275,10 +328,11 @@ class GpsTrackingService : Service() {
         val statusLabel = if (snap.status == GpsServiceStatus.PAUSED) "Paused" else "Tracking"
         val distText = "${Money.formatNumber(snap.tripKm, maxDecimals = 2, grouped = false)} km"
         val speedText = "${snap.currentSpeedKmh.roundToInt()} km/h"
+        val satSuffix = if (snap.satellitesInUse > 0) " • ${snap.satellitesInUse} sats" else ""
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("LedgeKit GPS • ${snap.vehicleName}")
-            .setContentText("$statusLabel • $distText • $speedText")
+            .setContentText("$statusLabel • $distText • $speedText$satSuffix")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPi)

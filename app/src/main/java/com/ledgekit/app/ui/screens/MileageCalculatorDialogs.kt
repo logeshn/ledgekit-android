@@ -56,6 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.FuelEntryMetrics
 import com.ledgekit.app.data.FuelFillEntry
@@ -938,6 +940,80 @@ internal fun LogFuelFillDialog(
         }
     }
 }
+
+@Composable
+private fun MileageModalDialog(
+    title: String,
+    subtitle: String? = null,
+    onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable () -> Unit,
+    actions: @Composable (() -> Unit)? = null
+) {
+    val cs = LedgeKitDesign.colors
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = dismissOnClickOutside,
+            dismissOnClickOutside = dismissOnClickOutside
+        )
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = cs.surfacePrimary,
+            border = BorderStroke(1.dp, cs.borderPrimary)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = title,
+                        color = cs.textPrimary,
+                        fontSize = LedgeKitTextStyles.Title2.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            color = cs.textSecondary,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                            lineHeight = LedgeKitTextStyles.Caption5.lineHeight
+                        )
+                    }
+                }
+
+                content()
+
+                if (actions != null) {
+                    Spacer(Modifier.height(2.dp))
+                    actions()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun mileageModalFieldColors(pal: MileagePalette) = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = pal.blue,
+    unfocusedBorderColor = pal.bd,
+    focusedContainerColor = pal.s2,
+    unfocusedContainerColor = pal.s2,
+    focusedTextColor = pal.t1,
+    unfocusedTextColor = pal.t1,
+    focusedLabelColor = pal.blue,
+    unfocusedLabelColor = pal.t2,
+    cursorColor = pal.blue
+)
 
 @Composable
 internal fun AddVehicleDialog(

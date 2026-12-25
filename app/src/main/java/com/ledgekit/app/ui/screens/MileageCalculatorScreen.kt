@@ -123,6 +123,7 @@ fun MileageCalculatorScreen(
     }
     var completedGpsTrip by remember { mutableStateOf<GpsTripRecord?>(null) }
     var hasGpsPermission by remember { mutableStateOf(hasGpsLocationPermission(context)) }
+    var gpsSpeedLimitKmh by remember { mutableStateOf<Int?>(null) }
     val serviceSnap by GpsTrackingService.snapshot.collectAsState()
     val gpsState = remember(serviceSnap, hasGpsPermission) {
         GpsLiveUiState(
@@ -136,6 +137,8 @@ fun MileageCalculatorScreen(
             tripKm = serviceSnap.tripKm,
             elapsedSec = serviceSnap.elapsedSec,
             accuracyMeters = serviceSnap.accuracyMeters,
+            satellitesInUse = serviceSnap.satellitesInUse,
+            satellitesTotal = serviceSnap.satellitesTotal,
             hasLocationPermission = hasGpsPermission,
             startOdoKm = serviceSnap.startOdoKm,
             startTimeMillis = serviceSnap.startTimeMillis,
@@ -169,6 +172,7 @@ fun MileageCalculatorScreen(
 
     LaunchedEffect(selectedVehicle) {
         gpsBaseOdometerKm = GpsOdometerStore.getOdometerKm(context, selectedVehicle)
+        gpsSpeedLimitKmh = GpsOdometerStore.getSpeedLimitKmh(context, selectedVehicle)
     }
 
     val gpsBaselineKmPerL = remember(summary, selectedVehicle) {
@@ -1369,6 +1373,11 @@ fun MileageCalculatorScreen(
                     remainingReserveKm = gpsRemainingReserveKm,
                     currencySymbol = currencySymbol,
                     gpsState = gpsState,
+                    speedLimitKmh = gpsSpeedLimitKmh,
+                    onSpeedLimitChange = { limit ->
+                        gpsSpeedLimitKmh = limit
+                        GpsOdometerStore.setSpeedLimitKmh(context, selectedVehicle, limit)
+                    },
                     fuelUsedInput = gpsFuelUsedInput,
                     onFuelUsedChange = { gpsFuelUsedInput = it },
                     fuelPriceInput = gpsFuelPriceInput,

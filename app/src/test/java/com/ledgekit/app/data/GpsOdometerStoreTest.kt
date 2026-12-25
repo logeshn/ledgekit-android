@@ -108,4 +108,12 @@ class GpsOdometerStoreTest {
         assertEquals(45.0, parsed.first().mileageKmPerL ?: 0.0, 0.001)
         assertEquals("15:45", GpsOdometerStore.formatDuration(parsed.first().durationSec))
     }
+
+    @Test
+    fun isSpeedLimitExceeded_checksThresholdSafely() {
+        assertFalse(GpsOdometerStore.isSpeedLimitExceeded(95.0, null))
+        assertFalse(GpsOdometerStore.isSpeedLimitExceeded(60.0, 60))
+        assertTrue(GpsOdometerStore.isSpeedLimitExceeded(60.5, 60))
+        assertFalse(GpsOdometerStore.isSpeedLimitExceeded(Double.NaN, 60))
+    }
 }

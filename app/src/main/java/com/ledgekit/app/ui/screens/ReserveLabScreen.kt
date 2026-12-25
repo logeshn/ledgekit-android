@@ -121,10 +121,6 @@ internal fun FuelLogReserveHeroBanner(
             val v = validRates.firstOrNull()
             if (v != null) v to "km/L last" else fallbackRateKmPerL to "km/L est."
         }
-        ReserveBaselineMode.ALL_TIME -> {
-            val v = validRates.takeIf { it.isNotEmpty() }?.average()
-            if (v != null) v to "km/L all avg" else fallbackRateKmPerL to "km/L est."
-        }
         ReserveBaselineMode.ROLLING_3 -> {
             val v = validRates.take(3).takeIf { it.isNotEmpty() }?.average()
             if (v != null) v to "km/L rolling 3" else fallbackRateKmPerL to "km/L est."
@@ -244,7 +240,6 @@ internal fun FuelLogReserveHeroBanner(
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 val modes = listOf(
                     ReserveBaselineMode.ROLLING_3 to "Rolling 3",
-                    ReserveBaselineMode.ALL_TIME to "All avg",
                     ReserveBaselineMode.LAST_LAP to "Last fill",
                     ReserveBaselineMode.CUSTOM to "Custom"
                 )

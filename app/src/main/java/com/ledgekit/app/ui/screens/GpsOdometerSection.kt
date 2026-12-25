@@ -92,6 +92,8 @@ internal data class GpsLiveUiState(
     val tripKm: Double = 0.0,
     val elapsedSec: Long = 0L,
     val accuracyMeters: Float? = null,
+    val satellitesInUse: Int = 0,
+    val satellitesTotal: Int = 0,
     val hasLocationPermission: Boolean = false,
     val startOdoKm: Double? = null,
     val startTimeMillis: Long? = null,
@@ -115,6 +117,8 @@ internal fun GpsOdometerTabContent(
     remainingReserveKm: Double?,
     currencySymbol: String,
     gpsState: GpsLiveUiState,
+    speedLimitKmh: Int? = null,
+    onSpeedLimitChange: (Int?) -> Unit = {},
     fuelUsedInput: String,
     onFuelUsedChange: (String) -> Unit,
     fuelPriceInput: String,
@@ -137,6 +141,8 @@ internal fun GpsOdometerTabContent(
     val ecoMax = if (isCar) 85.0 else 62.0
 
     val currentOdo = baseOdometerKm + gpsState.tripKm
+    val isOverSpeedLimit = gpsState.status == GpsTrackingStatus.RUNNING &&
+        GpsOdometerStore.isSpeedLimitExceeded(gpsState.currentSpeedKmh, speedLimitKmh)
     val parsedFuel = fuelUsedInput.toDoubleOrNull()?.takeIf { it > 0.0 }
     val parsedPrice = fuelPriceInput.toDoubleOrNull()?.takeIf { it > 0.0 } ?: 101.5
     val liveMileage = GpsOdometerStore.computeLiveMileage(
@@ -219,7 +225,10 @@ internal fun GpsOdometerTabContent(
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = pal.s1,
-                border = BorderStroke(1.dp, pal.bd),
+                border = BorderStroke(
+                    width = if (isOverSpeedLimit) 1.5.dp else 1.dp,
+                    color = if (isOverSpeedLimit) cs.textError else pal.bd
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -258,16 +267,30 @@ internal fun GpsOdometerTabContent(
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            gpsState.accuracyMeters?.let { acc ->
+                            val signalPill = when {
+                                gpsState.satellitesInUse > 0 && gpsState.accuracyMeters != null ->
+                                    "${gpsState.satellitesInUse} sats • ±${gpsState.accuracyMeters.roundToInt()}m"
+                                gpsState.satellitesInUse > 0 ->
+                                    "${gpsState.satellitesInUse} sats"
+                                gpsState.accuracyMeters != null ->
+                                    "±${gpsState.accuracyMeters.roundToInt()}m"
+                                gpsState.status == GpsTrackingStatus.RUNNING ->
+                                    "Searching GPS..."
+                                else -> null
+                            }
+                            if (signalPill != null) {
                                 Text(
-                                    text = "±${acc.roundToInt()}m",
+                                    text = signalPill,
                                     color = pal.t3,
-                                    fontSize = LedgeKitTextStyles.Micro.fontSize
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
 
                         val (zoneLabel, zoneFg, zoneBg) = when {
+                            isOverSpeedLimit -> Triple("Over ${speedLimitKmh} km/h", cs.textError, cs.surfaceErrorSubtle)
                             gpsState.currentSpeedKmh < 2.0 -> Triple("Idle", pal.t3, pal.s2)
                             gpsState.currentSpeedKmh in ecoMin..ecoMax -> Triple("Eco zone", pal.ok, pal.okBg)
                             gpsState.currentSpeedKmh > ecoMax -> Triple("High burn", pal.amb, pal.ambBg)
@@ -297,6 +320,7 @@ internal fun GpsOdometerTabContent(
                             ecoMaxKmh = ecoMax,
                             liveMileageKmPerL = liveMileage.kmPerL,
                             isRunning = gpsState.status == GpsTrackingStatus.RUNNING,
+                            isOverSpeedLimit = isOverSpeedLimit,
                             pal = pal
                         )
                     } else {
@@ -309,6 +333,7 @@ internal fun GpsOdometerTabContent(
                             fuelPrice = parsedPrice,
                             currencySymbol = currencySymbol,
                             remainingReserveKm = remainingReserveKm,
+                            isOverSpeedLimit = isOverSpeedLimit,
                             pal = pal
                         )
                     }
@@ -455,6 +480,64 @@ internal fun GpsOdometerTabContent(
                                     fontSize = LedgeKitTextStyles.Micro.fontSize,
                                     fontWeight = FontWeight.SemiBold
                                 )
+                            }
+                        }
+                    }
+
+                    // Configurable Speed Limit Warning Strip
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Speed alert",
+                            color = if (isOverSpeedLimit) cs.textError else pal.t2,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        LazyRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val limits: List<Pair<String, Int?>> = listOf(
+                                "Off" to null,
+                                "50" to 50,
+                                "60" to 60,
+                                "80" to 80,
+                                "100" to 100
+                            )
+                            items(limits) { (label, value) ->
+                                val sel = speedLimitKmh == value
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = when {
+                                        sel && value != null && isOverSpeedLimit -> cs.surfaceErrorSubtle
+                                        sel -> pal.pbg
+                                        else -> pal.s2
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        when {
+                                            sel && value != null && isOverSpeedLimit -> cs.textError
+                                            sel -> pal.blue
+                                            else -> pal.bd
+                                        }
+                                    ),
+                                    modifier = Modifier.clickable { onSpeedLimitChange(value) }
+                                ) {
+                                    Text(
+                                        text = if (value == null) label else "$label km/h",
+                                        color = when {
+                                            sel && value != null && isOverSpeedLimit -> cs.textError
+                                            sel -> pal.ptx
+                                            else -> pal.t2
+                                        },
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -712,6 +795,7 @@ private fun AnalogSpeedometerDial(
     ecoMaxKmh: Double,
     liveMileageKmPerL: Double?,
     isRunning: Boolean,
+    isOverSpeedLimit: Boolean = false,
     pal: MileagePalette
 ) {
     val cs = LedgeKitDesign.colors
@@ -725,7 +809,7 @@ private fun AnalogSpeedometerDial(
     val ecoBandColor = pal.ok.copy(alpha = 0.25f)
     val redBandColor = cs.textError.copy(alpha = 0.25f)
     val activeArcColor = when {
-        animatedSpeed > maxSpeedKmh * 0.82 -> cs.textError
+        isOverSpeedLimit || animatedSpeed > maxSpeedKmh * 0.82 -> cs.textError
         animatedSpeed in ecoMinKmh.toFloat()..ecoMaxKmh.toFloat() -> pal.ok
         else -> pal.blue
     }
@@ -733,7 +817,11 @@ private fun AnalogSpeedometerDial(
     val tickMajorColor = pal.t2
     val tickMinorColor = pal.t3.copy(alpha = 0.5f)
     val bezelFill = pal.s1
-    val bezelStroke = if (isRunning) activeArcColor.copy(alpha = 0.55f) else pal.bd
+    val bezelStroke = when {
+        isOverSpeedLimit -> cs.textError
+        isRunning -> activeArcColor.copy(alpha = 0.55f)
+        else -> pal.bd
+    }
 
     Box(
         modifier = Modifier
@@ -859,7 +947,7 @@ private fun AnalogSpeedometerDial(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = animatedSpeed.roundToInt().toString(),
-                color = pal.t1,
+                color = if (isOverSpeedLimit) cs.textError else pal.t1,
                 fontSize = LedgeKitTextStyles.Heading3.fontSize,
                 fontWeight = FontWeight.SemiBold
             )
@@ -903,6 +991,7 @@ private fun DigitalSpeedometerHud(
     fuelPrice: Double,
     currencySymbol: String,
     remainingReserveKm: Double?,
+    isOverSpeedLimit: Boolean = false,
     pal: MileagePalette
 ) {
     val cs = LedgeKitDesign.colors
@@ -942,14 +1031,14 @@ private fun DigitalSpeedometerHud(
         ) {
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = pal.s2,
-                border = BorderStroke(1.dp, pal.bd),
+                color = if (isOverSpeedLimit) cs.surfaceErrorSubtle else pal.s2,
+                border = BorderStroke(1.dp, if (isOverSpeedLimit) cs.textError else pal.bd),
                 modifier = Modifier.weight(1.1f)
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = speedKmh.roundToInt().toString(),
-                        color = pal.t1,
+                        color = if (isOverSpeedLimit) cs.textError else pal.t1,
                         fontSize = LedgeKitTextStyles.Heading2.fontSize,
                         fontWeight = FontWeight.SemiBold
                     )

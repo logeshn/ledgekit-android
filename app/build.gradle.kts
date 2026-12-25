@@ -15,8 +15,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 247
-        versionName = "6.0.60"
+        versionCode = 248
+        versionName = "6.0.61"
         val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
             .orElse("https://logeshn.github.io/ledgekit-android/split.html")
             .get()
@@ -151,6 +151,7 @@ dependencies {
 
     // Google Identity AuthorizationClient (Google Sign-In + Drive AppData)
     implementation(libs.play.services.auth)
+    implementation(libs.play.services.location)
 
     // Unbundled Play Services ML Kit OCR (downloads model via Google Play Services; saves ~15-20 MB in APK)
     implementation(libs.play.services.mlkit.text.recognition)

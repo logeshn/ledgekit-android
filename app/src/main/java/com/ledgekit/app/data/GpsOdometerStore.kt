@@ -43,6 +43,7 @@ object GpsOdometerStore {
 
     private const val PREFS_NAME = "ledgekit_gps_odometer"
     private const val KEY_ODO_PREFIX = "odo_km_"
+    private const val KEY_SPEED_LIMIT_PREFIX = "speed_limit_kmh_"
     private const val KEY_TRIPS_JSON = "gps_trips_json"
     private const val MAX_SAVED_TRIPS = 60
 
@@ -70,6 +71,28 @@ object GpsOdometerStore {
         val clean = odometerKm.coerceAtLeast(0.0)
         prefs(context).edit().putString(vehicleKey(vehicleName), clean.toString()).apply()
     }
+
+    private fun speedLimitKey(vehicleName: String): String =
+        KEY_SPEED_LIMIT_PREFIX + vehicleName.trim().lowercase(Locale.US)
+
+    /** Returns the optional per-vehicle overspeed warning threshold in km/h (null = disabled). */
+    fun getSpeedLimitKmh(context: Context, vehicleName: String): Int? {
+        val raw = prefs(context).getInt(speedLimitKey(vehicleName), 0)
+        return raw.takeIf { it > 0 }
+    }
+
+    fun setSpeedLimitKmh(context: Context, vehicleName: String, limitKmh: Int?) {
+        val editor = prefs(context).edit()
+        if (limitKmh == null || limitKmh <= 0) {
+            editor.remove(speedLimitKey(vehicleName))
+        } else {
+            editor.putInt(speedLimitKey(vehicleName), limitKmh.coerceIn(20, 200))
+        }
+        editor.apply()
+    }
+
+    fun isSpeedLimitExceeded(currentSpeedKmh: Double, speedLimitKmh: Int?): Boolean =
+        speedLimitKmh != null && speedLimitKmh > 0 && currentSpeedKmh.isFinite() && currentSpeedKmh > speedLimitKmh.toDouble()
 
     fun loadTrips(context: Context): List<GpsTripRecord> {
         val raw = prefs(context).getString(KEY_TRIPS_JSON, null).orEmpty()

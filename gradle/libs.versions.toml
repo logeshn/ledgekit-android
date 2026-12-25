@@ -10,6 +10,7 @@ navigationCompose = "2.9.0"
 biometric = "1.4.0"
 profileinstaller = "1.4.1"
 playServicesAuth = "21.3.0"
+playServicesLocation = "21.3.0"
 playServicesMlkitText = "19.0.2"
 pdfboxAndroid = "2.0.27.0"
 room = "2.8.5"
@@ -46,6 +47,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 
 play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
+play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "playServicesLocation" }
 play-services-mlkit-text-recognition = { group = "com.google.android.gms", name = "play-services-mlkit-text-recognition", version.ref = "playServicesMlkitText" }
 pdfbox-android = { group = "com.tom-roush", name = "pdfbox-android", version.ref = "pdfboxAndroid" }
 
