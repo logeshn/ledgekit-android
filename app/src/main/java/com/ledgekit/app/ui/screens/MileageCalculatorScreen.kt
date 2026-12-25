@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.LedgerQueries
