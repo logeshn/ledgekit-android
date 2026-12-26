@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.VisibilityOff
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -461,7 +462,8 @@ internal fun StatementCandidateRow(
     onToggleSelect: (Boolean) -> Unit,
     onEdit: () -> Unit,
     onSplit: () -> Unit,
-    onReviewMatch: () -> Unit = {}
+    onReviewMatch: () -> Unit = {},
+    onDiscard: (() -> Unit)? = null
 ) {
     val amountColor = when (item.selectedType) {
         TxType.INCOME -> LedgeKitDesign.colors.textSuccess
@@ -629,6 +631,23 @@ internal fun StatementCandidateRow(
                     }
                     IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit entry", modifier = Modifier.size(16.dp))
+                    }
+                    if (onDiscard != null) {
+                        Surface(
+                            onClick = onDiscard,
+                            shape = RoundedCornerShape(8.dp),
+                            color = LedgeKitDesign.colors.textError.copy(alpha = 0.12f),
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.VisibilityOff,
+                                    contentDescription = "Discard entry",
+                                    tint = LedgeKitDesign.colors.textError,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
