@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -157,11 +158,16 @@ object SmsInboxExtractor {
             }
         }
 
+        val receivedLocalDate = Instant.ofEpochMilli(fallbackMillis).atZone(zoneId).toLocalDate()
+
         DATE_ALPHA_REGEX.find(body)?.let { m ->
             val norm = "${m.groupValues[1]}-${m.groupValues[2].lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase() }}-${m.groupValues[3]}"
             for (fmt in ALPHA_DATE_FORMATTERS) {
                 val date = runCatching { LocalDate.parse(norm, fmt) }.getOrNull()
                 if (date != null) {
+                    if (date == receivedLocalDate) {
+                        return fallbackMillis to true
+                    }
                     val millis = date.atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
                     return millis to false
                 }
@@ -174,10 +180,14 @@ object SmsInboxExtractor {
             val rawYear = m.groupValues[3].toIntOrNull()
             if (day != null && month != null && rawYear != null) {
                 val year = if (rawYear < 100) 2000 + rawYear else rawYear
-                val parsed = runCatching {
-                    LocalDate.of(year, month, day).atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
-                }.getOrNull()
-                if (parsed != null) return parsed to false
+                val date = runCatching { LocalDate.of(year, month, day) }.getOrNull()
+                if (date != null) {
+                    if (date == receivedLocalDate) {
+                        return fallbackMillis to true
+                    }
+                    val millis = date.atTime(12, 0).atZone(zoneId).toInstant().toEpochMilli()
+                    return millis to false
+                }
             }
         }
 

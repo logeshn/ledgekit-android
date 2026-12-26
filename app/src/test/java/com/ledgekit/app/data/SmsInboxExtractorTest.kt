@@ -102,4 +102,37 @@ class SmsInboxExtractorTest {
         assertEquals(StatementMatchStatus.DUPLICATE_REFERENCE, reconciled[1].matchStatus)
         assertTrue(!reconciled[1].isSelected)
     }
+
+    @Test
+    fun `same-day date-only bank SMS preserves actual SMS received time instead of noon`() {
+        val smsBody = "INR 65.00 spent using ICICI Bank Card XX0009 on 21-Dec-26 on PAZHAMUD. Avl Limit: INR 50,000.00. Ref: 125221137484"
+        val receivedMillis = LocalDateTime.of(2026, 12, 21, 17, 42, 15).atZone(istZone).toInstant().toEpochMilli()
+
+        val (resolvedMillis, hasTime) = SmsInboxExtractor.parseSmsDateMillis(
+            body = smsBody,
+            fallbackMillis = receivedMillis,
+            zoneId = istZone
+        )
+
+        assertTrue(hasTime)
+        assertEquals(receivedMillis, resolvedMillis)
+    }
+
+    @Test
+    fun `delayed next-day date-only bank SMS keeps transaction date at noon`() {
+        val smsBody = "INR 120.00 spent using ICICI Bank Card XX0009 on 20-Dec-26 on RUSI BRI."
+        val receivedNextDay = LocalDateTime.of(2026, 12, 21, 9, 15, 0).atZone(istZone).toInstant().toEpochMilli()
+
+        val (resolvedMillis, hasTime) = SmsInboxExtractor.parseSmsDateMillis(
+            body = smsBody,
+            fallbackMillis = receivedNextDay,
+            zoneId = istZone
+        )
+
+        assertTrue(!hasTime)
+        val dt = Instant.ofEpochMilli(resolvedMillis).atZone(istZone).toLocalDateTime()
+        assertEquals(20, dt.dayOfMonth)
+        assertEquals(12, dt.hour)
+        assertEquals(0, dt.minute)
+    }
 }
