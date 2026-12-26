@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
@@ -94,6 +95,7 @@ internal fun OrderVaultOrdersAndSyncPanel(
     isOrderInSyncRange: (VaultOrder) -> Boolean,
     onImportToLedger: (orders: List<VaultOrder>, walletId: Long?, categoryId: Long?, autoTriggered: Boolean) -> Unit,
     onAutoReconcileOldRecords: (orders: List<VaultOrder>, onDone: (Int, Int) -> Unit) -> Unit,
+    onUpdateNotesByDateAndAmount: (orders: List<VaultOrder>, onDone: (Int) -> Unit) -> Unit = { _, _ -> },
     onRepairSyncedData: () -> Unit,
     onShowSyncControls: () -> Unit,
     onShowOrdersSyncWalkthrough: () -> Unit,
@@ -549,6 +551,52 @@ internal fun OrderVaultOrdersAndSyncPanel(
                     }
                 }
 
+
+                val noteUpdateCandidatesCount = remember(orders, existingTransactions, expenseCategories) {
+                    OrderVaultStore.planNoteUpdatesByDateAndAmount(
+                        vaultOrders = orders,
+                        existingTransactions = existingTransactions,
+                        categories = expenseCategories
+                    ).size
+                }
+                FilledTonalButton(
+                    onClick = {
+                        onUpdateNotesByDateAndAmount(orders) { updatedCount ->
+                            onSyncedIdsChange(OrderVaultStore.getSyncedOrderIds(context))
+                            val msg = if (updatedCount > 0) {
+                                "Updated notes on $updatedCount matching transaction(s)"
+                            } else {
+                                "All date + amount matched transactions already have OrderVault notes"
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    enabled = noteUpdateCandidatesCount > 0,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = LedgeKitDesign.colors.surfaceSecondary,
+                        contentColor = LedgeKitDesign.colors.actionPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(40.dp)
+                ) {
+                    Icon(
+                        imageVector = if (noteUpdateCandidatesCount > 0) Icons.Default.EditNote else Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = if (noteUpdateCandidatesCount > 0) {
+                            "Update Notes by Date + Amount ($noteUpdateCandidatesCount)"
+                        } else {
+                            "Matched Notes Up to Date"
+                        },
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
                 if (syncedInLedgerCount > 0) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

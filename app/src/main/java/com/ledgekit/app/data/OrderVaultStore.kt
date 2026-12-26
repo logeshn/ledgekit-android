@@ -779,8 +779,18 @@ object OrderVaultStore {
     fun buildCleanLedgerNote(order: VaultOrder): String =
         OrderVaultReconciliation.buildCleanLedgerNote(order)
 
+    fun isSmsOrAutoImportNote(note: String): Boolean =
+        OrderVaultReconciliation.isSmsOrAutoImportNote(note)
+
     fun buildMergedLedgerNote(existingNote: String, orders: List<VaultOrder>): String =
         OrderVaultReconciliation.buildMergedLedgerNote(existingNote, orders)
+
+    fun planNoteUpdatesByDateAndAmount(
+        vaultOrders: List<VaultOrder>,
+        existingTransactions: List<TransactionEntity>,
+        categories: List<CategoryEntity>
+    ): List<NoteUpdateCandidate> =
+        OrderVaultReconciliation.planNoteUpdatesByDateAndAmount(vaultOrders, existingTransactions, categories)
 
     fun findConsolidatedMatchesForOrder(
         order: VaultOrder,

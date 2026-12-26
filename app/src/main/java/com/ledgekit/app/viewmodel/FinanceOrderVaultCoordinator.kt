@@ -304,6 +304,57 @@ class FinanceOrderVaultCoordinator(
         }
     }
 
+    suspend fun updateMatchingNotesByDateAndAmount(vaultOrders: List<VaultOrder>): Int = withContext(Dispatchers.IO) {
+        syncMutex.withLock {
+            val allTxs = dao.getTransactionsOnce()
+            val allCats = dao.getCategoriesOnce()
+            val candidates = OrderVaultStore.planNoteUpdatesByDateAndAmount(
+                vaultOrders = vaultOrders,
+                existingTransactions = allTxs,
+                categories = allCats
+            )
+            if (candidates.isEmpty()) return@withContext 0
+
+            val otherLinkedByTx = allTxs.associate { it.id to OrderVaultStore.parseSourceOrderIds(it.sourceOrderId) }
+            val allLinkedIds = otherLinkedByTx.values.flatten().toMutableSet()
+            val syncedCanonIds = mutableListOf<String>()
+
+            for (cand in candidates) {
+                val tx = cand.transaction
+                val canonId = OrderVaultStore.canonicalOrderId(cand.order.id)
+                val safeNewIds = if (canonId.isNotBlank() && (canonId !in allLinkedIds || canonId in otherLinkedByTx[tx.id].orEmpty())) {
+                    allLinkedIds.add(canonId)
+                    syncedCanonIds.add(canonId)
+                    listOf(canonId)
+                } else {
+                    emptyList()
+                }
+                val isManualOrigin = tx.sourceOrderId.isNullOrBlank() ||
+                    OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId)
+                val combinedSourceId = if (safeNewIds.isNotEmpty()) {
+                    OrderVaultStore.combineSourceOrderIds(
+                        existing = tx.sourceOrderId,
+                        newIds = safeNewIds,
+                        markAsMergedManual = isManualOrigin
+                    )
+                } else {
+                    tx.sourceOrderId
+                }
+                dao.updateTransaction(
+                    tx.copy(
+                        title = Money.sanitizeText(cand.proposedTitle),
+                        note = Money.sanitizeText(cand.proposedNote),
+                        sourceOrderId = combinedSourceId
+                    )
+                )
+            }
+            if (syncedCanonIds.isNotEmpty()) {
+                OrderVaultStore.markOrdersSynced(appContext, syncedCanonIds.distinct())
+            }
+            candidates.size
+        }
+    }
+
     suspend fun repairAlreadySyncedData(): SyncedRepairSummary = withContext(Dispatchers.IO) {
         syncMutex.withLock {
         val allTxs = dao.getTransactionsOnce()
@@ -375,7 +426,7 @@ class FinanceOrderVaultCoordinator(
 
             if (existingManual != null) claimedManualIds.add(existingManual.id)
             if (existingManual != null || ovKey in seenOvKeys) {
-                if (existingManual != null && existingManual.note.isBlank() && existingManual.id !in enrichedManualIds) {
+                if (existingManual != null && (existingManual.note.isBlank() || OrderVaultStore.isSmsOrAutoImportNote(existingManual.note)) && existingManual.id !in enrichedManualIds) {
                     val itemsNote = matchedVo?.itemsSummary?.takeIf { it.isNotBlank() }
                     if (itemsNote != null) {
                         val dist = OrderVaultStore.inferDistrict(matchedVo)

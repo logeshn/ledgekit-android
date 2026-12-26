@@ -4,6 +4,13 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
 
+data class NoteUpdateCandidate(
+    val transaction: TransactionEntity,
+    val order: VaultOrder,
+    val proposedTitle: String,
+    val proposedNote: String
+)
+
 internal object OrderVaultReconciliation {
     const val SNACK_MAX_AMOUNT = 250.0
     const val AFTERNOON_DINNER_CUTOFF_MINUTES = 16 * 60 + 30
@@ -274,6 +281,14 @@ internal object OrderVaultReconciliation {
      * Preserves any manual (non-pipe) note and appends additional order notes with " ; "
      * instead of overwriting previously merged orders on a consolidated transaction.
      */
+    fun isSmsOrAutoImportNote(note: String): Boolean {
+        val n = note.trim()
+        if (n.isEmpty()) return false
+        val lower = n.lowercase()
+        return lower.startsWith("imported from ") ||
+            (lower.contains("account:") && (lower.contains("spent from ") || lower.contains("debited for ") || lower.contains("ref:")))
+    }
+
     fun buildMergedLedgerNote(existingNote: String, orders: List<VaultOrder>): String {
         val newNotes = orders
             .map { buildCleanLedgerNote(it).trim() }
@@ -282,8 +297,17 @@ internal object OrderVaultReconciliation {
         if (newNotes.isEmpty()) return existingNote.trim()
 
         val trimmedExisting = existingNote.trim()
-        if (trimmedExisting.isBlank()) {
-            return newNotes.joinToString(" ; ")
+        val existingTags = TransactionTagEngine.extractTags(trimmedExisting)
+        fun appendPreservedTags(base: String): String {
+            if (existingTags.isEmpty()) return base
+            val missingTags = existingTags.filterNot { tag ->
+                base.contains("#$tag", ignoreCase = true)
+            }
+            return if (missingTags.isEmpty()) base else "$base ${missingTags.joinToString(" ") { "#$it" }}"
+        }
+
+        if (trimmedExisting.isBlank() || isSmsOrAutoImportNote(trimmedExisting)) {
+            return appendPreservedTags(newNotes.joinToString(" ; "))
         }
         if (!trimmedExisting.contains("|")) {
             return "${newNotes.joinToString(" ; ")} ($trimmedExisting)"
@@ -658,5 +682,85 @@ internal object OrderVaultReconciliation {
             return plat to merch
         }
         return "" to t
+    }
+
+    /**
+     * Scans [existingTransactions] against [vaultOrders] by same calendar date + matching amount
+     * (within ₹1.50), finding records (including SMS-tracker or manual food entries) whose note
+     * does not yet have the expected OrderVault format (`Platform | Restaurant | District | Items: ...`).
+     */
+    fun planNoteUpdatesByDateAndAmount(
+        vaultOrders: List<VaultOrder>,
+        existingTransactions: List<TransactionEntity>,
+        categories: List<CategoryEntity>
+    ): List<NoteUpdateCandidate> {
+        val validOrders = vaultOrders.filter { o ->
+            !OrderVaultStatusClassifier.isOrderCancelledOrFailed(o) &&
+                o.hasValidDate &&
+                o.dateMillis > 0L &&
+                Money.isValidAmount(o.amount) &&
+                buildCleanLedgerNote(o).isNotBlank()
+        }
+        if (validOrders.isEmpty() || existingTransactions.isEmpty()) return emptyList()
+
+        val catMap = categories.associateBy { it.id }
+        val claimedTxIds = mutableSetOf<Long>()
+        val results = mutableListOf<NoteUpdateCandidate>()
+
+        for (order in validOrders) {
+            val expectedNote = buildCleanLedgerNote(order).trim()
+            val orderPaise = Money.toPaise(order.amount)
+            val matches = existingTransactions
+                .filter { tx ->
+                    tx.id !in claimedTxIds &&
+                        tx.type == TxType.EXPENSE &&
+                        tx.dateMillis > 0L &&
+                        OrderVaultStore.calendarDayDistance(tx.dateMillis, order.dateMillis) == 0 &&
+                        abs(tx.effectiveAmountPaise - orderPaise) <= 150L
+                }
+                .sortedWith(
+                    compareBy<TransactionEntity>(
+                        { abs(it.effectiveAmountPaise - orderPaise) },
+                        { abs(it.dateMillis - order.dateMillis) }
+                    )
+                )
+
+            // Pick a matching transaction that is missing the clean OrderVault note format
+            val target = matches.firstOrNull { tx ->
+                val curNote = tx.note.trim()
+                val alreadyHasFormat = curNote.equals(expectedNote, ignoreCase = true) ||
+                    curNote.startsWith("$expectedNote (", ignoreCase = true) ||
+                    curNote.startsWith("$expectedNote #", ignoreCase = true) ||
+                    curNote.startsWith("$expectedNote ;", ignoreCase = true) ||
+                    (curNote.contains("|") && curNote.contains(order.platform, ignoreCase = true) &&
+                        (order.restaurant.isBlank() || curNote.contains(order.restaurant, ignoreCase = true)))
+                !alreadyHasFormat
+            } ?: continue
+
+            val proposedNote = buildMergedLedgerNote(target.note, listOf(order)).trim()
+            if (proposedNote.isBlank() || proposedNote == target.note.trim()) continue
+
+            val catName = catMap[target.categoryId]?.name
+            val catPath = formatCategoryPath(target.categoryId, categories)
+            val shouldRefreshTitle = target.title.isBlank() ||
+                target.title.equals("Transaction", ignoreCase = true) ||
+                isSmsOrAutoImportNote(target.note) && !target.title.contains("Online Order", ignoreCase = true)
+            val proposedTitle = if (shouldRefreshTitle) {
+                buildCleanLedgerTitle(order, catName, catPath)
+            } else {
+                target.title
+            }
+
+            claimedTxIds.add(target.id)
+            results.add(
+                NoteUpdateCandidate(
+                    transaction = target,
+                    order = order,
+                    proposedTitle = proposedTitle,
+                    proposedNote = proposedNote
+                )
+            )
+        }
+        return results
     }
 }

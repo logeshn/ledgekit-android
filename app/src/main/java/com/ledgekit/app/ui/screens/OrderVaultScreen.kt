@@ -83,6 +83,7 @@ fun OrderVaultScreen(
         vos.firstOrNull()?.let { onMergeOrderIntoTx(it, tx, onDone) }
     },
     onAutoReconcileOldRecords: (List<VaultOrder>, (Int, Int) -> Unit) -> Unit = { _, _ -> },
+    onUpdateNotesByDateAndAmount: (List<VaultOrder>, (Int) -> Unit) -> Unit = { _, _ -> },
     onPurgeFailedOrderIds: (Set<String>) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -851,6 +852,7 @@ fun OrderVaultScreen(
                     isOrderInSyncRange = { isOrderInSyncRange(it) },
                     onImportToLedger = onImportToLedger,
                     onAutoReconcileOldRecords = onAutoReconcileOldRecords,
+                    onUpdateNotesByDateAndAmount = onUpdateNotesByDateAndAmount,
                     onRepairSyncedData = onRepairSyncedData,
                     onShowActionRequired = { showActionRequiredSheet = true },
                     onShowSyncControls = { showSyncControlsDialog = true },

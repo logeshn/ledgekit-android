@@ -514,6 +514,14 @@ class FinanceViewModel(
         onDone(updated, actionReq)
     }
 
+    fun updateOrderVaultNotesByDateAndAmount(
+        orders: List<VaultOrder>,
+        onDone: (updatedCount: Int) -> Unit
+    ) = viewModelScope.launch {
+        val updated = orderVaultCoordinator.updateMatchingNotesByDateAndAmount(orders)
+        onDone(updated)
+    }
+
     fun updateTransaction(tx: TransactionEntity) = viewModelScope.launch {
         if (!Money.isValidAmount(tx.amount)) return@launch
         repository.updateTransactionSynced(tx)

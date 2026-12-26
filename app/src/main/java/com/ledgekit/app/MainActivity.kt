@@ -859,6 +859,9 @@ class MainActivity : FragmentActivity() {
                                         onAutoReconcileOldRecords = { vaultOrders, onDone ->
                                             vm.autoMatchAndUpdateOldRecords(vaultOrders, onDone)
                                         },
+                                        onUpdateNotesByDateAndAmount = { vaultOrders, onDone ->
+                                            vm.updateOrderVaultNotesByDateAndAmount(vaultOrders, onDone)
+                                        },
                                         onRemoveAllSyncedData = {
                                             vm.removeAllOrderVaultSyncedTransactions { count ->
                                                 Toast.makeText(context, "Removed $count OrderVault-synced entries. Ready to re-sync cleanly!", Toast.LENGTH_LONG).show()
