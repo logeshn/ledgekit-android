@@ -192,7 +192,7 @@ fun StatementImportScreen(
             }
             if (showUndo) {
                 val msg = if (targets.size == 1) {
-                    "Restored "${targets.first().title}" to Review"
+                    "Restored \"${targets.first().title}\" to Review"
                 } else {
                     "Restored ${targets.size} entries to Review"
                 }
@@ -232,7 +232,7 @@ fun StatementImportScreen(
         }
         scope.launch {
             val msg = if (targets.size == 1) {
-                "Discarded "${targets.first().editedTitle}" • Skipped on future scans"
+                "Discarded \"${targets.first().editedTitle}\" • Skipped on future scans"
             } else {
                 "Discarded ${targets.size} entries • Skipped on future scans"
             }
