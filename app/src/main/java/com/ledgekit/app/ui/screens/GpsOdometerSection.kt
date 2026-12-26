@@ -1,5 +1,16 @@
 package com.ledgekit.app.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -136,8 +147,21 @@ internal fun GpsOdometerTabContent(
     onLoadTripToCalc: (GpsTripRecord) -> Unit
 ) {
     val cs = LedgeKitDesign.colors
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var isDigitalHud by remember { mutableStateOf(false) }
     var showSetOdoSheet by remember { mutableStateOf(false) }
+    var isBatteryUnrestricted by remember { mutableStateOf(isIgnoringBatteryOptimizationsSafe(context)) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isBatteryUnrestricted = isIgnoringBatteryOptimizationsSafe(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val isCar = selectedVehicle.contains("car", ignoreCase = true)
     val maxDialSpeed = if (isCar) 180.0 else 140.0
@@ -216,6 +240,58 @@ internal fun GpsOdometerTabContent(
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Battery Optimization Guidance Banner (Play-safe: opens App Battery Settings)
+        if (!isBatteryUnrestricted) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = pal.ambBg,
+                    border = BorderStroke(1.dp, pal.amb.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Allow unrestricted battery for GPS",
+                                color = pal.t1,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Prevents Android from throttling GPS when screen locks.",
+                                color = pal.t2,
+                                fontSize = LedgeKitTextStyles.Micro.fontSize
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = pal.blue,
+                            modifier = Modifier.clickable { openAppBatterySettings(context) }
+                        ) {
+                            Text(
+                                text = "Fix",
+                                color = CoreColors.Grayscale00,
+                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }
@@ -1732,6 +1808,30 @@ internal fun GpsTripSummarySheet(
                 }
             }
             Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+
+private fun isIgnoringBatteryOptimizationsSafe(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return true
+    return runCatching { pm.isIgnoringBatteryOptimizations(context.packageName) }.getOrDefault(true)
+}
+
+private fun openAppBatterySettings(context: Context) {
+    val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    val started = runCatching { context.startActivity(appDetails); true }.getOrDefault(false)
+    if (!started && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            )
         }
     }
 }

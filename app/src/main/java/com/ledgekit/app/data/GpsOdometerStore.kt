@@ -49,10 +49,12 @@ object GpsOdometerStore {
 
     private const val EARTH_RADIUS_KM = 6371.0
     private const val MIN_STEP_KM = 0.008
+    private const val MOVING_MIN_STEP_KM = 0.004
     private const val MAX_STEP_KM = 1.5
-    internal const val MAX_ACCEPTABLE_ACCURACY_M = 20f
+    internal const val MAX_ACCEPTABLE_ACCURACY_M = 25f
     private const val MAX_PLAUSIBLE_SPEED_KMH = 180.0
     private const val MIN_MOVING_SPEED_MPS = 0.8f
+    private const val CONFIRMED_MOTION_SPEED_MPS = 1.2f
     private const val STATIONARY_OVERRIDE_STEP_KM = 0.012
 
     private fun prefs(context: Context) =
@@ -192,7 +194,12 @@ object GpsOdometerStore {
     ): Boolean {
         if (!stepKm.isFinite() || !accuracyMeters.isFinite()) return false
         if (accuracyMeters <= 0f || accuracyMeters > MAX_ACCEPTABLE_ACCURACY_M) return false
-        val dynamicMinKm = kotlin.math.max(MIN_STEP_KM, (accuracyMeters * 0.75) / 1000.0)
+        val confirmedMoving = reportedSpeedMps != null && reportedSpeedMps >= CONFIRMED_MOTION_SPEED_MPS
+        val dynamicMinKm = if (confirmedMoving) {
+            kotlin.math.max(MOVING_MIN_STEP_KM, (accuracyMeters * 0.35) / 1000.0)
+        } else {
+            kotlin.math.max(MIN_STEP_KM, (accuracyMeters * 0.75) / 1000.0)
+        }
         if (stepKm < dynamicMinKm || stepKm > MAX_STEP_KM) return false
         if (reportedSpeedMps != null && reportedSpeedMps < MIN_MOVING_SPEED_MPS && stepKm < STATIONARY_OVERRIDE_STEP_KM) {
             return false

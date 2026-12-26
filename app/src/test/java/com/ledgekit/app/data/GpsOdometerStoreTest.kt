@@ -26,6 +26,8 @@ class GpsOdometerStoreTest {
         assertFalse(GpsOdometerStore.shouldAcceptGpsStep(0.20, 8f, elapsedDeltaSec = 1.0)) // 720 km/h spike
         assertFalse(GpsOdometerStore.shouldAcceptGpsStep(3.2, 6f)) // teleport spike
         assertTrue(GpsOdometerStore.shouldAcceptGpsStep(0.025, 10f, elapsedDeltaSec = 2.0, reportedSpeedMps = 12f))
+        assertTrue(GpsOdometerStore.shouldAcceptGpsStep(0.005, 10f, elapsedDeltaSec = 1.0, reportedSpeedMps = 5.0f)) // 5m turn step accepted when moving
+        assertTrue(GpsOdometerStore.shouldAcceptGpsStep(0.020, 24f, elapsedDeltaSec = 2.0, reportedSpeedMps = 8.0f)) // <= 25m accuracy accepted
     }
 
     @Test

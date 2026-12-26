@@ -18,6 +18,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -78,12 +80,20 @@ class GpsTrackingService : Service() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var timerRunning = false
     private var gnssRegistered = false
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var accumulatedActiveMs: Long = 0L
+    private var runningSegmentStartMs: Long? = null
+
+    private fun currentElapsedSec(): Long {
+        val segMs = runningSegmentStartMs?.let { (SystemClock.elapsedRealtime() - it).coerceAtLeast(0L) } ?: 0L
+        return (accumulatedActiveMs + segMs) / 1000L
+    }
 
     private val ticker = object : Runnable {
         override fun run() {
             val cur = _snapshot.value
             if (cur.status == GpsServiceStatus.RUNNING) {
-                val next = cur.copy(elapsedSec = cur.elapsedSec + 1L)
+                val next = cur.copy(elapsedSec = currentElapsedSec())
                 _snapshot.value = next
                 if (next.elapsedSec % 3L == 0L) {
                     updateNotification(next)
@@ -202,6 +212,8 @@ class GpsTrackingService : Service() {
                 val cur = _snapshot.value
                 if (forceNew || cur.status == GpsServiceStatus.IDLE) {
                     lastAcceptedLocation = null
+                    accumulatedActiveMs = 0L
+                    runningSegmentStartMs = SystemClock.elapsedRealtime()
                     _snapshot.value = GpsTrackingSnapshot(
                         status = GpsServiceStatus.RUNNING,
                         vehicleName = vehicle,
@@ -211,8 +223,12 @@ class GpsTrackingService : Service() {
                         mileageHistory = List(5) { baselineKmPerL }
                     )
                 } else {
+                    if (runningSegmentStartMs == null) {
+                        runningSegmentStartMs = SystemClock.elapsedRealtime()
+                    }
                     _snapshot.value = cur.copy(status = GpsServiceStatus.RUNNING, vehicleName = vehicle)
                 }
+                acquireWakeLock()
                 startForegroundSafe(_snapshot.value)
                 startGpsUpdates()
                 startTimer()
@@ -220,9 +236,19 @@ class GpsTrackingService : Service() {
             ACTION_PAUSE -> {
                 stopGpsUpdates()
                 stopTimer()
+                releaseWakeLock()
+                lastAcceptedLocation = null
+                runningSegmentStartMs?.let { startMs ->
+                    accumulatedActiveMs += (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(0L)
+                }
+                runningSegmentStartMs = null
                 val cur = _snapshot.value
                 if (cur.status == GpsServiceStatus.RUNNING) {
-                    val paused = cur.copy(status = GpsServiceStatus.PAUSED, currentSpeedKmh = 0.0)
+                    val paused = cur.copy(
+                        status = GpsServiceStatus.PAUSED,
+                        currentSpeedKmh = 0.0,
+                        elapsedSec = currentElapsedSec()
+                    )
                     _snapshot.value = paused
                     updateNotification(paused)
                 }
@@ -230,7 +256,10 @@ class GpsTrackingService : Service() {
             ACTION_STOP -> {
                 stopGpsUpdates()
                 stopTimer()
+                releaseWakeLock()
                 lastAcceptedLocation = null
+                accumulatedActiveMs = 0L
+                runningSegmentStartMs = null
                 _snapshot.value = GpsTrackingSnapshot()
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -242,6 +271,7 @@ class GpsTrackingService : Service() {
     override fun onDestroy() {
         stopGpsUpdates()
         stopTimer()
+        releaseWakeLock()
         super.onDestroy()
     }
 
@@ -256,8 +286,8 @@ class GpsTrackingService : Service() {
             .also { fusedClient = it }
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
             .setMinUpdateIntervalMillis(500L)
-            .setMinUpdateDistanceMeters(3f)
-            .setWaitForAccurateLocation(true)
+            .setMinUpdateDistanceMeters(0f)
+            .setWaitForAccurateLocation(false)
             .build()
         runCatching {
             client.removeLocationUpdates(locationCallback)
@@ -296,6 +326,24 @@ class GpsTrackingService : Service() {
     private fun stopTimer() {
         timerRunning = false
         mainHandler.removeCallbacks(ticker)
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun acquireWakeLock() {
+        runCatching {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            val wl = wakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).also {
+                it.setReferenceCounted(false)
+                wakeLock = it
+            }
+            wl.acquire(WAKE_LOCK_TIMEOUT_MS)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        runCatching {
+            wakeLock?.let { if (it.isHeld) it.release() }
+        }
     }
 
     private fun ensureNotificationChannel() {
@@ -360,6 +408,8 @@ class GpsTrackingService : Service() {
     companion object {
         private const val CHANNEL_ID = "ledgekit_gps_trip"
         private const val NOTIFICATION_ID = 4208
+        private const val WAKE_LOCK_TAG = "LedgeKit:GpsTripWakeLock"
+        private const val WAKE_LOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L
         private const val ACTION_START = "com.ledgekit.app.GPS_START"
         private const val ACTION_PAUSE = "com.ledgekit.app.GPS_PAUSE"
         private const val ACTION_STOP = "com.ledgekit.app.GPS_STOP"
