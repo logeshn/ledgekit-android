@@ -243,16 +243,34 @@ object OrderVaultStore {
     const val MERGED_MANUAL_PREFIX = "MERGED:"
 
     /**
+     * Returns true for non-OrderVault `sourceOrderId` namespaces (Statement/SMS imports,
+     * Fuel Log ledger syncs, AutoFetch widget commits, and CSV imports).
+     */
+    fun isNonOrderVaultSourceId(id: String): Boolean {
+        val t = id.trim()
+        return t.startsWith("stmt:", ignoreCase = true) ||
+            t.startsWith("fuel:", ignoreCase = true) ||
+            t.startsWith("autofetch_", ignoreCase = true) ||
+            t.startsWith("csv_", ignoreCase = true)
+    }
+
+    /**
      * Returns true only when [sourceOrderId] already contains an OrderVault order link
-     * (ignoring non-OrderVault IDs like SMS/statement `stmt:...` or fuel `fuel:...`).
+     * (ignoring non-OrderVault IDs like `stmt:...`, `fuel:...`, `autofetch_...`, `CSV_...`).
      */
     fun hasOrderVaultLink(sourceOrderId: String?): Boolean {
         val ids = parseSourceOrderIds(sourceOrderId)
         if (ids.isEmpty()) return false
-        return ids.any { id ->
-            !id.startsWith("stmt:", ignoreCase = true) &&
-                !id.startsWith("fuel:", ignoreCase = true)
-        }
+        return ids.any { !isNonOrderVaultSourceId(it) }
+    }
+
+    /**
+     * Strips OrderVault order IDs from [sourceOrderId] while preserving any underlying
+     * non-OrderVault provenance ID (e.g. `stmt:ref:...`, `fuel:...`), or returns null if none remain.
+     */
+    fun stripOrderVaultIds(sourceOrderId: String?): String? {
+        val kept = parseSourceOrderIds(sourceOrderId).filter { isNonOrderVaultSourceId(it) }
+        return kept.takeIf { it.isNotEmpty() }?.joinToString(",")
     }
 
     fun isMergedManualTransaction(sourceOrderId: String?): Boolean {

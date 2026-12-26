@@ -230,7 +230,7 @@ internal fun OrderVaultDialogsHost(
     }
 
     if (showConfirmRepairSynced) {
-        val syncedCount = existingTransactions.count { !it.sourceOrderId.isNullOrBlank() }
+        val syncedCount = existingTransactions.count { OrderVaultStore.hasOrderVaultLink(it.sourceOrderId) }
         OrderVaultConfirmRepairSyncedDialog(
             syncedCount = syncedCount,
             onConfirm = onRepairSyncedData,

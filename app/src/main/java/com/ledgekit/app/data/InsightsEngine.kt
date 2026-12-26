@@ -152,7 +152,7 @@ object InsightsEngine {
                 val isZomato = hay.contains("zomato")
                 val isZepto = hay.contains("zepto")
                 val isBlinkit = hay.contains("blinkit")
-                val isOnline = isSwiggy || isZomato || isZepto || isBlinkit || hay.contains("online order") || !tx.sourceOrderId.isNullOrBlank()
+                val isOnline = isSwiggy || isZomato || isZepto || isBlinkit || hay.contains("online order") || OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId)
                 val platform = when {
                     isSwiggy -> "Swiggy"
                     isZomato -> "Zomato"

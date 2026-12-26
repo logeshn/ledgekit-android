@@ -207,7 +207,7 @@ class FinanceOrderVaultCoordinator(
                 .map { OrderVaultStore.canonicalOrderId(it.id) }
                 .filter { it.isNotBlank() && it !in otherLinkedIds }
                 .distinct()
-            val isManualOrigin = currentTx.sourceOrderId.isNullOrBlank() ||
+            val isManualOrigin = !OrderVaultStore.hasOrderVaultLink(currentTx.sourceOrderId) ||
                 OrderVaultStore.isMergedManualTransaction(currentTx.sourceOrderId)
             val safeSourceId = OrderVaultStore.combineSourceOrderIds(
                 existing = currentTx.sourceOrderId,
@@ -272,7 +272,7 @@ class FinanceOrderVaultCoordinator(
                     .map { OrderVaultStore.canonicalOrderId(it.id) }
                     .filter { it.isNotBlank() }
                     .distinct()
-                val isManualOrigin = target.sourceOrderId.isNullOrBlank() ||
+                val isManualOrigin = !OrderVaultStore.hasOrderVaultLink(target.sourceOrderId) ||
                     OrderVaultStore.isMergedManualTransaction(target.sourceOrderId)
                 val combinedSourceId = OrderVaultStore.combineSourceOrderIds(
                     existing = target.sourceOrderId,
@@ -329,7 +329,7 @@ class FinanceOrderVaultCoordinator(
                 } else {
                     emptyList()
                 }
-                val isManualOrigin = tx.sourceOrderId.isNullOrBlank() ||
+                val isManualOrigin = !OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId) ||
                     OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId)
                 val combinedSourceId = if (safeNewIds.isNotEmpty()) {
                     OrderVaultStore.combineSourceOrderIds(
@@ -361,7 +361,7 @@ class FinanceOrderVaultCoordinator(
         val allCats = dao.getCategoriesOnce()
         val vaultOrders = OrderVaultStore.loadOrdersSuspend(appContext)
 
-        val (ovTxs, manualTxs) = allTxs.partition { !it.sourceOrderId.isNullOrBlank() }
+        val (ovTxs, manualTxs) = allTxs.partition { OrderVaultStore.hasOrderVaultLink(it.sourceOrderId) }
 
         val seenOvKeys = mutableSetOf<String>()
         val toDelete = mutableListOf<Long>()
@@ -517,13 +517,16 @@ class FinanceOrderVaultCoordinator(
     suspend fun removeAllSyncedTransactions(): Int = withContext(Dispatchers.IO) {
         syncMutex.withLock {
             val linkedTxs = dao.getOrderVaultLinkedTransactionsOnce()
+                .filter { OrderVaultStore.hasOrderVaultLink(it.sourceOrderId) }
             val (mergedManualTxs, appCreatedOvTxs) = linkedTxs.partition { tx ->
                 OrderVaultStore.isMergedManualTransaction(tx.sourceOrderId) ||
                     OrderVaultStore.parseSourceOrderIds(tx.sourceOrderId).size > 1
             }
             db.withTransaction {
                 if (mergedManualTxs.isNotEmpty()) {
-                    dao.updateTransactions(mergedManualTxs.map { it.copy(sourceOrderId = null) })
+                    dao.updateTransactions(
+                        mergedManualTxs.map { it.copy(sourceOrderId = OrderVaultStore.stripOrderVaultIds(it.sourceOrderId)) }
+                    )
                 }
                 val ovIds = appCreatedOvTxs.map { it.id }
                 if (ovIds.isNotEmpty()) {

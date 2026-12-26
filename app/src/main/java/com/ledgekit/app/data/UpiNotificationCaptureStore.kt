@@ -96,7 +96,7 @@ object UpiNotificationCaptureStore {
         "no longer linked", "one-view", "consent", "kyc"
     )
     private val BOILERPLATE_CUT_REGEX = Regex(
-        """(?i)(?:\.\s*|\s+)(?:to\s+dispute|if\s+not\s+you|if\s+not\s+u\?|not\s+you\??|sms\s+block|avl\s+limit|avl\s+lmt|avl\s+bal|cl\s+bal|total\s+bal|clrbal|acbal|bal\s*:|bal\s+inr|dial\s+1930|for\s+any\s+queries|for\s+help|refer\s+txn|revised\s+total\s+due|always\s+use)\b.*"""
+        """(?i)(?:\.\s*|\s+|/)(?:to\s+dispute|if\s+not\s+you|if\s+not\s+u\?|not\s+you\??|call\s+\d{4,}|sms\s+block|avl\s+limit|avl\s+lmt|avl\s+bal|cl\s+bal|total\s+bal|clrbal|acbal|bal\s*:|bal\s+inr|dial\s+1930|for\s+any\s+queries|for\s+help|refer\s+txn|revised\s+total\s+due|always\s+use)\b.*"""
     )
 
     // Structured Indian bank SMS merchant extractors (highest priority)

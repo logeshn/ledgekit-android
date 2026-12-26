@@ -390,7 +390,7 @@ internal object OrderVaultReconciliation {
         if (validPeers.isNotEmpty()) {
             val orderPaise = Money.toPaise(order.amount)
             for (tx in nearbyExpenses) {
-                if (tx.id in seenTxIds || !!OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId)) continue
+                if (tx.id in seenTxIds || OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId)) continue
                 val txPaise = tx.effectiveAmountPaise
                 if (txPaise <= orderPaise + 150L) continue
                 val bestPeer = validPeers
@@ -654,7 +654,7 @@ internal object OrderVaultReconciliation {
     }
 
     fun isOrderVaultSyncedTx(tx: TransactionEntity): Boolean {
-        if (!!OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId)) return true
+        if (OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId)) return true
         val t = tx.title.trim()
         val n = tx.note.trim()
         val suffixes = listOf("(Zomato)", "(Swiggy)", "(Swiggy Instamart)", "(Instamart)", "(Zepto)", "(Blinkit)")
