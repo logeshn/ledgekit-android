@@ -464,12 +464,18 @@ internal fun ExpectedReserveHeroBanner(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
+                val expectedOdoText = when {
+                    summary.expectedLowOdo != null && summary.expectedHighOdo != null ->
+                        "${fmtInt(summary.expectedLowOdo.roundToInt().toDouble())} – ${fmtInt(summary.expectedHighOdo.roundToInt().toDouble())}"
+                    summary.expectedReserveOdo != null -> "~${fmtInt(summary.expectedReserveOdo.roundToInt().toDouble())}"
+                    else -> "—"
+                }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Estimated range to reserve",
+                        text = "Expected reserve",
                         color = CoreColors.Grayscale00.copy(alpha = 0.84f),
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.Medium,
@@ -480,23 +486,33 @@ internal fun ExpectedReserveHeroBanner(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = kmLeftExact?.let { "~${fmtDec(it, 1)}" } ?: "—",
+                            text = expectedOdoText,
                             color = CoreColors.Grayscale00,
-                            fontSize = LedgeKitTextStyles.Heading4.fontSize,
+                            fontSize = LedgeKitTextStyles.Heading5.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = LedgeKitLetterSpacing.Tight,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (kmLeftExact != null) {
+                        if (summary.expectedReserveOdo != null) {
                             Text(
-                                text = "km left",
-                                color = CoreColors.Grayscale00.copy(alpha = 0.88f),
+                                text = "km",
+                                color = CoreColors.Grayscale00.copy(alpha = 0.86f),
                                 fontSize = LedgeKitTextStyles.Body6.fontSize,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(bottom = 4.dp)
+                                modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }
+                    }
+                    if (kmLeftExact != null) {
+                        Text(
+                            text = "~${fmtDec(kmLeftExact, 1)} km left · ${fmtDec(summary.openLiters, 2)} L @ ${fmtDec(summary.activeMileageKmPerL, 1)} km/L",
+                            color = CoreColors.Grayscale00.copy(alpha = 0.90f),
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
                 Box(
@@ -905,6 +921,99 @@ internal fun ReserveLabTabContent(
                         }
                     }
                 } else {
+                    // Compact Expected Reserve Strip (taps straight to Overview for live odo check)
+                    if (summary.expectedReserveOdo != null && summary.expectedRangeKm > 0.0) {
+                        item(key = "lab_expected_reserve_strip") {
+                            val liveOdoVal = liveOdoInput.toDoubleOrNull()
+                            val anchorVal = summary.anchorOdo
+                            val runDoneVal = if (liveOdoVal != null && anchorVal != null && liveOdoVal >= anchorVal) {
+                                liveOdoVal - anchorVal
+                            } else 0.0
+                            val kmLeftVal = max(0.0, summary.expectedRangeKm - runDoneVal)
+                            val rangeText = if (summary.expectedLowOdo != null && summary.expectedHighOdo != null) {
+                                "${fmtInt(summary.expectedLowOdo.roundToInt().toDouble())} – ${fmtInt(summary.expectedHighOdo.roundToInt().toDouble())} km"
+                            } else {
+                                "~${fmtInt(summary.expectedReserveOdo.roundToInt().toDouble())} km"
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(HeroGradMid, HeroGradEnd)
+                                        )
+                                    )
+                                    .clickable { subTab = 1 }
+                                    .padding(horizontal = 15.dp, vertical = 13.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f).padding(end = 10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(6.dp)
+                                                    .clip(CircleShape)
+                                                    .background(HeroMint)
+                                            )
+                                            Text(
+                                                text = "Expected reserve",
+                                                color = CoreColors.Grayscale00.copy(alpha = 0.84f),
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Text(
+                                            text = rangeText,
+                                            color = CoreColors.Grayscale00,
+                                            fontSize = LedgeKitTextStyles.Title1.fontSize,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(CoreColors.Grayscale00.copy(alpha = 0.18f))
+                                                .border(1.dp, CoreColors.Grayscale00.copy(alpha = 0.24f), RoundedCornerShape(999.dp))
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = "~${fmtDec(kmLeftVal, 1)} km left",
+                                                color = CoreColors.Grayscale00,
+                                                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        Text(
+                                            text = "Live check ›",
+                                            color = CoreColors.Grayscale00.copy(alpha = 0.82f),
+                                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                            fontWeight = FontWeight.Medium
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Compact Summary Strip (Latest odo | Fuel logged | Total spend)
                     item(key = "lab_log_summary") {
                         val fills = summary.eventsDesc.filter { it.type == ReserveLabEventType.FILL_UP }
@@ -978,6 +1087,7 @@ internal fun ReserveLabTabContent(
                             lapsByEndEventId = summary.lapsChrono.associateBy { it.endEventId },
                             hasAnchorOdo = summary.anchorOdo != null,
                             openLiters = summary.openLiters,
+                            expectedReserveOdo = summary.expectedReserveOdo,
                             currencySymbol = currencySymbol,
                             dateFmt = dateFmt,
                             existingFuelEntryIds = existingFuelEntryIds,
@@ -1851,6 +1961,7 @@ private fun ReserveLabUnifiedTimelineCard(
     lapsByEndEventId: Map<String, ReserveLabLap>,
     hasAnchorOdo: Boolean,
     openLiters: Double,
+    expectedReserveOdo: Double? = null,
     currencySymbol: String,
     dateFmt: SimpleDateFormat,
     existingFuelEntryIds: Set<String>,
@@ -1871,7 +1982,8 @@ private fun ReserveLabUnifiedTimelineCard(
             if (hasAnchorOdo) {
                 TimelineOpenCycleRow(
                     pal = pal,
-                    openLiters = openLiters
+                    openLiters = openLiters,
+                    expectedReserveOdo = expectedReserveOdo
                 )
             }
 
@@ -1939,10 +2051,12 @@ private fun ReserveLabUnifiedTimelineCard(
 @Composable
 private fun TimelineOpenCycleRow(
     pal: MileagePalette,
-    openLiters: Double
+    openLiters: Double,
+    expectedReserveOdo: Double? = null
 ) {
+    val targetSuffix = expectedReserveOdo?.let { " (~${fmtInt(it.roundToInt().toDouble())} km)" }.orEmpty()
     val label = if (openLiters > 0.0) {
-        "Current cycle · ${fmtDec(openLiters, 2)} L added · waiting for next reserve"
+        "Current cycle · ${fmtDec(openLiters, 2)} L added · waiting for next reserve$targetSuffix"
     } else {
         "Current cycle · waiting for fuel & next reserve"
     }
