@@ -488,7 +488,20 @@ object MileageStore {
                 }
                 dao.upsertFuelFillEntry(entry.copy(vehicleName = canonicalName).toEntity())
                 if (ledgerTx != null && Money.isValidAmount(ledgerTx.amount)) {
-                    insertedTxId = appDao.insertTransaction(LedgerInvariants.syncTransactionFromMajor(ledgerTx))
+                    val syncedTx = LedgerInvariants.syncTransactionFromMajor(
+                        ledgerTx.copy(sourceOrderId = ledgerTx.sourceOrderId ?: "fuel:${entry.id}")
+                    )
+                    val dupWindowMs = 120_000L
+                    val existingDup = appDao.getTransactionsInRangeOnce(
+                        (syncedTx.dateMillis - dupWindowMs).coerceAtLeast(0L),
+                        syncedTx.dateMillis + dupWindowMs
+                    ).firstOrNull { tx ->
+                        tx.type == TxType.EXPENSE &&
+                            (tx.sourceOrderId == syncedTx.sourceOrderId ||
+                                (tx.effectiveAmountPaise == syncedTx.effectiveAmountPaise &&
+                                    tx.title.equals(syncedTx.title, ignoreCase = true)))
+                    }
+                    insertedTxId = existingDup?.id ?: appDao.insertTransaction(syncedTx)
                 }
             }
             saveEntryCity(appCtx, entry.id, entry.city)

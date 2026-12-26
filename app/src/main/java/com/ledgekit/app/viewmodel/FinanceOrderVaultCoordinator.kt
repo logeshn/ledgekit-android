@@ -88,7 +88,7 @@ class FinanceOrderVaultCoordinator(
                             windowDays = 0
                         ).filter { tx ->
                             tx.id !in claimedManualIds &&
-                                tx.sourceOrderId.isNullOrBlank() &&
+                                !OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId) &&
                                 kotlin.math.abs(tx.effectiveAmountPaise - Money.toPaise(cleanAmount)) <= 150L
                         }
                         if (sameDayUnlinked.size == 1) sameDayUnlinked.first() else null
@@ -96,7 +96,7 @@ class FinanceOrderVaultCoordinator(
                     if (exactSameDayMatch != null) {
                         claimedManualIds.add(exactSameDayMatch.id)
                         val mergedNote = OrderVaultStore.buildMergedLedgerNote(exactSameDayMatch.note, listOf(o))
-                        val isManualOrigin = exactSameDayMatch.sourceOrderId.isNullOrBlank() ||
+                        val isManualOrigin = !OrderVaultStore.hasOrderVaultLink(exactSameDayMatch.sourceOrderId) ||
                             OrderVaultStore.isMergedManualTransaction(exactSameDayMatch.sourceOrderId)
                         val newIds = if (canonId.isNotBlank()) listOf(canonId) else emptyList()
                         val combinedSourceId = OrderVaultStore.combineSourceOrderIds(

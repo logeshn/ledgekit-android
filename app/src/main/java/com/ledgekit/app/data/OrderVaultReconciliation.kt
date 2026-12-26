@@ -390,7 +390,7 @@ internal object OrderVaultReconciliation {
         if (validPeers.isNotEmpty()) {
             val orderPaise = Money.toPaise(order.amount)
             for (tx in nearbyExpenses) {
-                if (tx.id in seenTxIds || !tx.sourceOrderId.isNullOrBlank()) continue
+                if (tx.id in seenTxIds || !!OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId)) continue
                 val txPaise = tx.effectiveAmountPaise
                 if (txPaise <= orderPaise + 150L) continue
                 val bestPeer = validPeers
@@ -456,7 +456,9 @@ internal object OrderVaultReconciliation {
             val hay = "${tx.title} ${tx.note}".lowercase()
             val platLow = o.platform.lowercase().trim()
             val platTokens = when {
-                platLow.contains("instamart") -> listOf("instamart", "swiggy")
+                platLow.contains("instamart") -> listOf("instamart", "swiggy", "bundl")
+                platLow.contains("zomato") -> listOf("zomato", "eternal")
+                platLow.contains("swiggy") -> listOf("swiggy", "bundl")
                 platLow.isNotBlank() -> listOf(platLow)
                 else -> emptyList()
             }
@@ -475,7 +477,7 @@ internal object OrderVaultReconciliation {
             val exactMatches = findSameDayExpenseCandidates(o, allTransactions, windowDays = 0)
                 .filter { tx ->
                     tx.id !in claimedTxIds &&
-                        tx.sourceOrderId.isNullOrBlank() &&
+                        !OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId) &&
                         abs(tx.effectiveAmountPaise - Money.toPaise(o.amount)) <= 150L
                 }
             val chosen = when {
@@ -503,7 +505,7 @@ internal object OrderVaultReconciliation {
             val adjMatches = findSameDayExpenseCandidates(o, allTransactions, windowDays = 1)
                 .filter { tx ->
                     tx.id !in claimedTxIds &&
-                        tx.sourceOrderId.isNullOrBlank() &&
+                        !OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId) &&
                         abs(tx.effectiveAmountPaise - Money.toPaise(o.amount)) <= 150L
                 }
             val chosen = when {
@@ -565,7 +567,7 @@ internal object OrderVaultReconciliation {
             .groupBy { OrderVaultStore.dayIndex(it.dateMillis) }
 
         val expensesByDay = allTransactions
-            .filter { it.type == TxType.EXPENSE && it.dateMillis > 0L && it.sourceOrderId.isNullOrBlank() }
+            .filter { it.type == TxType.EXPENSE && it.dateMillis > 0L && !OrderVaultStore.hasOrderVaultLink(it.sourceOrderId) }
             .groupBy { OrderVaultStore.dayIndex(it.dateMillis) }
 
         for ((dayIdx, dayOrders) in remainingByDay) {
@@ -652,7 +654,7 @@ internal object OrderVaultReconciliation {
     }
 
     fun isOrderVaultSyncedTx(tx: TransactionEntity): Boolean {
-        if (!tx.sourceOrderId.isNullOrBlank()) return true
+        if (!!OrderVaultStore.hasOrderVaultLink(tx.sourceOrderId)) return true
         val t = tx.title.trim()
         val n = tx.note.trim()
         val suffixes = listOf("(Zomato)", "(Swiggy)", "(Swiggy Instamart)", "(Instamart)", "(Zepto)", "(Blinkit)")

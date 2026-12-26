@@ -1,6 +1,8 @@
 package com.ledgekit.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
@@ -135,5 +137,58 @@ class OrderVaultNoteUpdateTest {
         )
 
         assertTrue(candidates.isEmpty())
+    }
+
+    @Test
+    fun hasOrderVaultLinkIgnoresSmsStatementAndFuelSourceIds() {
+        assertFalse(OrderVaultStore.hasOrderVaultLink(null))
+        assertFalse(OrderVaultStore.hasOrderVaultLink(""))
+        assertFalse(OrderVaultStore.hasOrderVaultLink("stmt:fp:a1b2c3d4"))
+        assertFalse(OrderVaultStore.hasOrderVaultLink("stmt:ref:125221137484"))
+        assertFalse(OrderVaultStore.hasOrderVaultLink("fuel:fill_123"))
+        assertTrue(OrderVaultStore.hasOrderVaultLink("ZOMATO_9004100346"))
+        assertTrue(OrderVaultStore.hasOrderVaultLink("MERGED:ZOMATO_9004100346"))
+    }
+
+    @Test
+    fun ledgerMatcherAndAutoMatchRecognizePluxeeEternalLimSmsImportWithoutDuplicating() {
+        val ts = epochMillis(2026, 12, 26, 19, 6)
+        val zomatoOrder = VaultOrder(
+            id = "ZOMATO_9004100346",
+            platform = "Zomato",
+            restaurant = "Kvr Hotels",
+            amount = 307.69,
+            dateMillis = ts,
+            itemsSummary = "1 x Hyderabadi Mutton Biryani",
+            district = "Karur",
+            hasValidDate = true,
+            hasTimeComponent = true
+        )
+        val pluxeeSmsTx = TransactionEntity(
+            id = 77L,
+            walletId = 1L,
+            categoryId = 2L,
+            type = TxType.EXPENSE,
+            amount = 307.69,
+            amountPaise = 30769L,
+            title = "Dinner - Karur Online Order",
+            note = "Imported from Live • SMS • Account: Pluxee Meal Card • Rs. 307.69 spent at ETERNAL LIM",
+            dateMillis = ts,
+            sourceOrderId = "stmt:fp:pluxee30769"
+        )
+
+        val matcher = OrderVaultStore.LedgerMatcher(listOf(pluxeeSmsTx))
+        val matched = matcher.findMatchingLedgerTx(zomatoOrder)
+        assertNotNull(matched)
+        assertEquals(77L, matched?.id)
+
+        val plan = OrderVaultReconciliation.planAutoMatchReconciliation(
+            unmatchedOrders = listOf(zomatoOrder),
+            allVaultOrders = listOf(zomatoOrder),
+            allTransactions = listOf(pluxeeSmsTx)
+        )
+        assertEquals(1, plan.actions.size)
+        assertEquals(77L, plan.actions.first().transaction.id)
+        assertEquals(0, plan.unmatchedCount)
     }
 }

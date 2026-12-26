@@ -162,7 +162,9 @@ object OrderVaultStore {
             val orderAmountPaise = Money.toPaise(order.amount)
             val platLow = order.platform.lowercase().trim()
             val platTokens = when {
-                platLow.contains("instamart") -> listOf("instamart", "swiggy")
+                platLow.contains("instamart") -> listOf("instamart", "swiggy", "bundl")
+                platLow.contains("zomato") -> listOf("zomato", "eternal")
+                platLow.contains("swiggy") -> listOf("swiggy", "bundl")
                 platLow.isNotBlank() -> listOf(platLow)
                 else -> emptyList()
             }
@@ -239,6 +241,19 @@ object OrderVaultStore {
      * and comma-separated consolidated IDs (e.g. "SWIGGY_101,ZOMATO_202").
      */
     const val MERGED_MANUAL_PREFIX = "MERGED:"
+
+    /**
+     * Returns true only when [sourceOrderId] already contains an OrderVault order link
+     * (ignoring non-OrderVault IDs like SMS/statement `stmt:...` or fuel `fuel:...`).
+     */
+    fun hasOrderVaultLink(sourceOrderId: String?): Boolean {
+        val ids = parseSourceOrderIds(sourceOrderId)
+        if (ids.isEmpty()) return false
+        return ids.any { id ->
+            !id.startsWith("stmt:", ignoreCase = true) &&
+                !id.startsWith("fuel:", ignoreCase = true)
+        }
+    }
 
     fun isMergedManualTransaction(sourceOrderId: String?): Boolean {
         return sourceOrderId?.startsWith(MERGED_MANUAL_PREFIX) == true
