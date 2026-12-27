@@ -20,8 +20,8 @@ Every new screen, sheet, dialog, card, input, button, toggle, and widget **must*
 | Stock `LinearProgressIndicator` | `LedgeKitProgressBar` | `app/src/main/java/com/ledgekit/app/ui/components/LedgeKitDesignComponents.kt` |
 | Blank empty screens or plain 1-line text | `LedgeKitEmptyState` | `app/src/main/java/com/ledgekit/app/ui/components/LedgeKitDesignComponents.kt` |
 | Stock M3 Date/Time pickers | LedgeKit pickers | `app/src/main/java/com/ledgekit/app/ui/components/LedgeKitDateTimePickers.kt` |
-| Unstyled M3 `Switch` (default purple) | `Switch` with explicit `SwitchDefaults.colors(checkedThumbColor = CoreColors.Grayscale00, checkedTrackColor = cs.actionPrimary, uncheckedThumbColor = CoreColors.Grayscale00, uncheckedTrackColor = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale300, uncheckedBorderColor = Color.Transparent)` | `DesignSystemTokens.kt` |
-| Unstyled M3 `Checkbox` (default purple) | `Checkbox` with explicit `CheckboxDefaults.colors(checkedColor = cs.actionPrimary, uncheckedColor = cs.borderPrimary, checkmarkColor = CoreColors.Grayscale00)` | `DesignSystemTokens.kt` |
+| Unstyled M3 `Switch` (default purple) | `Switch` with `colors = ledgeKitSwitchColors()` | `app/src/main/java/com/ledgekit/app/ui/components/LedgeKitInputStyles.kt` |
+| Unstyled M3 `Checkbox` (default purple) | `Checkbox` with `colors = ledgeKitCheckboxColors()` | `app/src/main/java/com/ledgekit/app/ui/components/LedgeKitInputStyles.kt` |
 
 ### Strict Token Rules (`ui/theme/DesignSystemTokens.kt`)
 

@@ -87,6 +87,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material.icons.filled.Delete
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 internal data class MileagePalette(
     val bg: Color,
@@ -764,7 +765,7 @@ internal fun LogFuelFillDialog(
                                         Text("Missed a previous fill-up", color = pal.t1, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                                         Text("Prevents skewed mileage on this lap", color = pal.t3, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
                                     }
-                                    Switch(checked = missedPrevFill, onCheckedChange = { missedPrevFill = it })
+                                    Switch(checked = missedPrevFill, onCheckedChange = { missedPrevFill = it }, colors = ledgeKitSwitchColors())
                                 }
                                 if (missedPrevFill) {
                                     OutlinedTextField(
@@ -788,7 +789,7 @@ internal fun LogFuelFillDialog(
                                             Text("Sync expense to Ledger", color = pal.t1, fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
                                             Text("Logs Petrol transaction automatically", color = pal.t3, fontSize = LedgeKitTextStyles.MicroSm.fontSize)
                                         }
-                                        Switch(checked = alsoAddToLedger, onCheckedChange = { alsoAddToLedger = it })
+                                        Switch(checked = alsoAddToLedger, onCheckedChange = { alsoAddToLedger = it }, colors = ledgeKitSwitchColors())
                                     }
                                 }
                             }
@@ -1586,7 +1587,8 @@ internal fun OdometerScanResultDialog(
                         }
                         Switch(
                             checked = effectiveDrop,
-                            onCheckedChange = { manualDropOverride = it }
+                            onCheckedChange = { manualDropOverride = it },
+                            colors = ledgeKitSwitchColors()
                         )
                     }
                 }

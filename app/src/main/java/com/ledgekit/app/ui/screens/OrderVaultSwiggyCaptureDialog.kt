@@ -32,6 +32,7 @@ import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 @Composable
 internal fun SwiggyAppCaptureDialog(
@@ -270,7 +271,8 @@ internal fun SwiggyAppCaptureDialog(
                     }
                     Switch(
                         checked = captureState.autoScrollEnabled,
-                        onCheckedChange = { SwiggyCaptureController.setAutoScrollEnabled(it) }
+                        onCheckedChange = { SwiggyCaptureController.setAutoScrollEnabled(it) },
+                        colors = ledgeKitSwitchColors()
                     )
                 }
 

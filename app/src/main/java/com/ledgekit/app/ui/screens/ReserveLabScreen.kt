@@ -77,6 +77,7 @@ import kotlin.math.roundToInt
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 private val HeroGradStart = CoreColors.Primary400
 private val HeroGradMid = CoreColors.Primary500
@@ -3159,7 +3160,8 @@ internal fun AddReserveLabEventDialog(
                             }
                             Switch(
                                 checked = syncToFuelLog,
-                                onCheckedChange = { syncToFuelLog = it }
+                                onCheckedChange = { syncToFuelLog = it },
+                                colors = ledgeKitSwitchColors()
                             )
                         }
                     }

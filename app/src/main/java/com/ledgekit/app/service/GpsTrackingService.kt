@@ -379,7 +379,8 @@ class GpsTrackingService : Service() {
         val speedText = "${snap.currentSpeedKmh.roundToInt()} km/h"
         val satSuffix = if (snap.satellitesInUse > 0) " • ${snap.satellitesInUse} sats" else ""
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_ledgekit)
+            .setColor(0xFF2563EB.toInt())
             .setContentTitle("LedgeKit GPS • ${snap.vehicleName}")
             .setContentText("$statusLabel • $distText • $speedText$satSuffix")
             .setOngoing(true)

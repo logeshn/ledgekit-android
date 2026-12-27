@@ -45,7 +45,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.ledgekit.app.ui.components.LedgeKitProgressBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -1152,14 +1152,11 @@ private fun DebtPersonCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { stats.progressPct / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp)),
+                LedgeKitProgressBar(
+                    progress = stats.progressPct / 100f,
                     color = if (isSettled) palette.ok else palette.accent,
-                    trackColor = palette.segTrack
+                    trackColor = palette.segTrack,
+                    height = 8.dp
                 )
             }
 

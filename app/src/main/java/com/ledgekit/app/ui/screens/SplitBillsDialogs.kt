@@ -64,6 +64,7 @@ import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 private data class SplitGroupPreset(
     val icon: String,
@@ -1041,7 +1042,7 @@ internal fun SettleTransferDialog(
                                 fontSize = LedgeKitTextStyles.Micro.fontSize
                             )
                         }
-                        Switch(checked = syncToWallet, onCheckedChange = { syncToWallet = it })
+                        Switch(checked = syncToWallet, onCheckedChange = { syncToWallet = it }, colors = ledgeKitSwitchColors())
                     }
                     if (syncToWallet && wallets.isNotEmpty()) {
                         Row(

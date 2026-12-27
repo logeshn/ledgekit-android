@@ -61,6 +61,7 @@ import java.util.Locale
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 @Composable
 internal fun WeightTrendChart(
@@ -463,7 +464,8 @@ internal fun WeightBackupStatusCard(
                 if (isDriveConnected) {
                     Switch(
                         checked = dailyDriveEnabled,
-                        onCheckedChange = onToggleDailyDrive
+                        onCheckedChange = onToggleDailyDrive,
+                        colors = ledgeKitSwitchColors()
                     )
                 }
             }

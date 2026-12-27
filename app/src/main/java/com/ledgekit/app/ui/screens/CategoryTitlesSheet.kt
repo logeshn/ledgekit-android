@@ -229,7 +229,8 @@ internal fun CategoryTitlesDialog(
                                     }
                                 },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                colors = ledgeKitTextButtonColors()
+                                colors = ledgeKitTextButtonColors(),
+                                shape = LedgeKitButtonShape
                             ) {
                                 Text(
                                     text = if (topHint.isMerge) "Merge pair" else "Quick fix",

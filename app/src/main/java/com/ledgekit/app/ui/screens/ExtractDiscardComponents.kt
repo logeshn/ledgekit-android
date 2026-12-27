@@ -44,6 +44,7 @@ import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
 
 internal enum class ExtractViewTab {
     REVIEW,
@@ -276,7 +277,8 @@ internal fun DiscardedEntryCard(
                 Checkbox(
                     checked = isSelected,
                     onCheckedChange = onToggleSelect,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(24.dp),
+                    colors = ledgeKitCheckboxColors()
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

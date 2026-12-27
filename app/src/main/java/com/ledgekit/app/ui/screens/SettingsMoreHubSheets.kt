@@ -58,6 +58,7 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 import java.time.YearMonth
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -200,7 +201,7 @@ internal fun MoreHubModalSheet(
                                     Text("Biometric / Fingerprint Lock", fontWeight = FontWeight.SemiBold)
                                     Text("Require fingerprint or screen lock when opening LedgeKit.", style = MaterialTheme.typography.bodySmall)
                                 }
-                                Switch(checked = state.biometricLockEnabled, onCheckedChange = onToggleBiometricLock)
+                                Switch(checked = state.biometricLockEnabled, onCheckedChange = onToggleBiometricLock, colors = ledgeKitSwitchColors())
                             }
                             HorizontalDivider(color = LedgeKitDesign.colors.borderPrimary.copy(alpha = 0.4f))
                             Row(
@@ -226,7 +227,8 @@ internal fun MoreHubModalSheet(
                                         } else {
                                             act?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                                         }
-                                    }
+                                    },
+                                    colors = ledgeKitSwitchColors()
                                 )
                             }
                             if (lastBgRun > 0L) {
@@ -262,7 +264,8 @@ internal fun MoreHubModalSheet(
                                         if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !SpendAlertManager.hasNotificationPermission(ctx)) {
                                             onRequestNotifPermission()
                                         }
-                                    }
+                                    },
+                                    colors = ledgeKitSwitchColors()
                                 )
                             }
                             if (activeAlerts.isEmpty()) {
@@ -353,7 +356,7 @@ internal fun MoreHubModalSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("Dark Mode", fontWeight = FontWeight.SemiBold)
-                                Switch(checked = state.darkTheme, onCheckedChange = { onToggleDark() })
+                                Switch(checked = state.darkTheme, onCheckedChange = { onToggleDark() }, colors = ledgeKitSwitchColors())
                             }
                             Text("Accent colour", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

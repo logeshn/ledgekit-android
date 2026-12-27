@@ -72,6 +72,7 @@ import java.time.ZonedDateTime
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -887,7 +888,8 @@ internal fun OrderVaultOrdersAndSyncPanel(
                                 onCheckedChange = { checked ->
                                     onSelectedOrderIdsChange(if (checked) selectedOrderIds + o.id else selectedOrderIds - o.id)
                                 },
-                                modifier = Modifier.size(22.dp).padding(end = 8.dp)
+                                modifier = Modifier.size(22.dp).padding(end = 8.dp),
+                                colors = ledgeKitCheckboxColors()
                             )
                             Spacer(Modifier.width(8.dp))
                         }

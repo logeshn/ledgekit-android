@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 @Composable
 internal fun SettingsFeatureModulesCard(
@@ -69,7 +70,8 @@ internal fun SettingsFeatureModulesCard(
                             if (it) "Income tracking enabled" else "Pure Expense Mode enabled",
                             Toast.LENGTH_SHORT
                         ).show()
-                    }
+                    },
+                    colors = ledgeKitSwitchColors()
                 )
             }
             val debtInExpenseTrackerEnabled by FeatureFlagsStore.debtInExpenseTrackerFlow(ctx).collectAsState()
@@ -95,7 +97,8 @@ internal fun SettingsFeatureModulesCard(
                             if (it) "Debt included in Expense Tracker" else "Debt isolated in Debt Manager",
                             Toast.LENGTH_SHORT
                         ).show()
-                    }
+                    },
+                    colors = ledgeKitSwitchColors()
                 )
             }
             Row(
@@ -116,7 +119,8 @@ internal fun SettingsFeatureModulesCard(
                     onCheckedChange = {
                         onOrderVaultWebCaptureChange(it)
                         FeatureFlagsStore.setOrderVaultWebCaptureEnabled(ctx, it)
-                    }
+                    },
+                    colors = ledgeKitSwitchColors()
                 )
             }
             Row(
@@ -137,7 +141,8 @@ internal fun SettingsFeatureModulesCard(
                     onCheckedChange = {
                         onBudgetRolloverChange(it)
                         FeatureFlagsStore.setBudgetRolloverEnabled(ctx, it)
-                    }
+                    },
+                    colors = ledgeKitSwitchColors()
                 )
             }
             Row(
@@ -158,7 +163,8 @@ internal fun SettingsFeatureModulesCard(
                     onCheckedChange = {
                         onMileageEnabledChange(it)
                         FeatureFlagsStore.setMileageModuleEnabled(ctx, it)
-                    }
+                    },
+                    colors = ledgeKitSwitchColors()
                 )
             }
             Row(
@@ -179,7 +185,8 @@ internal fun SettingsFeatureModulesCard(
                     onCheckedChange = {
                         onWeightEnabledChange(it)
                         FeatureFlagsStore.setWeightTrackerEnabled(ctx, it)
-                    }
+                    },
+                    colors = ledgeKitSwitchColors()
                 )
             }
             OutlinedButton(

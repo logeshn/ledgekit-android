@@ -28,7 +28,7 @@ import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import com.ledgekit.app.ui.components.LedgeKitProgressBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -41,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -473,14 +472,11 @@ internal fun BudgetSubLimitsSection(
                             )
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { item.ratio },
+                    LedgeKitProgressBar(
+                        progress = item.ratio,
                         color = barColor,
                         trackColor = cs.borderPrimary,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(999.dp))
+                        height = 5.dp
                     )
                 }
             }

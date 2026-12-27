@@ -43,6 +43,8 @@ import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 @Composable
 internal fun OrderVaultSyncControlsDialog(
@@ -87,7 +89,8 @@ internal fun OrderVaultSyncControlsDialog(
                         onCheckedChange = { enabled ->
                             onAutoSyncChange(enabled)
                             OrderVaultStore.setAutoSyncEnabled(context, enabled)
-                        }
+                        },
+                        colors = ledgeKitSwitchColors()
                     )
                 }
 
@@ -165,7 +168,8 @@ internal fun OrderVaultSyncControlsDialog(
                             onCheckedChange = { checked ->
                                 onIncludeAllOlderChange(checked)
                                 OrderVaultStore.setIncludeAllOlder(context, checked)
-                            }
+                            },
+                            colors = ledgeKitCheckboxColors()
                         )
                         Text("Include all older orders (ignore start date)", fontSize = LedgeKitTextStyles.Caption5.fontSize)
                     }
@@ -203,7 +207,8 @@ internal fun OrderVaultSyncControlsDialog(
                         onCheckedChange = { enabled ->
                             onSmartCategoryChange(enabled)
                             OrderVaultStore.setSmartCategoryEnabled(context, enabled)
-                        }
+                        },
+                        colors = ledgeKitSwitchColors()
                     )
                 }
 

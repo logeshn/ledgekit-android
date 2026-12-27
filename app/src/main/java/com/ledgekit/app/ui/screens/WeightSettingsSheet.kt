@@ -44,6 +44,7 @@ import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -335,7 +336,8 @@ internal fun WeightSettingsSheet(
                     }
                     Switch(
                         checked = includeInBackup,
-                        onCheckedChange = onToggleIncludeInBackup
+                        onCheckedChange = onToggleIncludeInBackup,
+                        colors = ledgeKitSwitchColors()
                     )
                 }
             }

@@ -57,6 +57,7 @@ import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
+import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,7 +211,8 @@ internal fun StatementImportMatchReviewSheet(
                         Checkbox(
                             checked = useIncomingAmount,
                             onCheckedChange = { useIncomingAmount = it },
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(22.dp),
+                            colors = ledgeKitCheckboxColors()
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

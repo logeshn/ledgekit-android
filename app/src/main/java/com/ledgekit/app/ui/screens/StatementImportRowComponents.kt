@@ -73,6 +73,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -527,7 +528,8 @@ internal fun StatementCandidateRow(
                 Checkbox(
                     checked = item.isSelected,
                     onCheckedChange = onToggleSelect,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(24.dp),
+                    colors = ledgeKitCheckboxColors()
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

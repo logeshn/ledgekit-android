@@ -92,6 +92,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 
 internal enum class GpsTrackingStatus {
     IDLE,
@@ -680,7 +681,8 @@ internal fun GpsOdometerTabContent(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = ledgeKitOutlinedTextFieldColors()
                         )
                         OutlinedTextField(
                             value = fuelPriceInput,
@@ -689,7 +691,8 @@ internal fun GpsOdometerTabContent(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            colors = ledgeKitOutlinedTextFieldColors()
                         )
                     }
 
@@ -1641,7 +1644,8 @@ private fun SetOdometerBottomSheet(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = ledgeKitOutlinedTextFieldColors()
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(

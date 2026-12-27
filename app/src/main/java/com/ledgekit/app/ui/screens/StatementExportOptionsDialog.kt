@@ -54,6 +54,7 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
+import com.ledgekit.app.ui.components.ledgeKitSwitchColors
 
 data class StatementExportOptions(
     val yearMonth: YearMonth,
@@ -239,7 +240,8 @@ internal fun StatementExportOptionsDialog(
                 }
                 Switch(
                     checked = includeTransfers,
-                    onCheckedChange = { includeTransfers = it }
+                    onCheckedChange = { includeTransfers = it },
+                    colors = ledgeKitSwitchColors()
                 )
             }
 

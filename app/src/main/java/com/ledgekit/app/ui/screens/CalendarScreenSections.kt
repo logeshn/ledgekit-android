@@ -45,6 +45,7 @@ import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
 import kotlin.math.abs
+import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
 
 @Composable
 internal fun CalendarSummaryPillBar(
@@ -228,7 +229,8 @@ internal fun LazyListScope.calendarDateGroupedTransactions(
                         ) {
                             Checkbox(
                                 checked = isSel,
-                                onCheckedChange = { checked -> onToggleSelectTx(tx.id, checked) }
+                                onCheckedChange = { checked -> onToggleSelectTx(tx.id, checked) },
+                                colors = ledgeKitCheckboxColors()
                             )
                             Box(modifier = Modifier.weight(1f)) {
                                 TransactionRow(
