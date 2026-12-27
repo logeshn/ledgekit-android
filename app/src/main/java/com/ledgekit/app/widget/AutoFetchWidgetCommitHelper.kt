@@ -123,7 +123,8 @@ object AutoFetchWidgetCommitHelper {
         overrideTxType: String? = null,
         overrideCategoryId: Long? = null,
         overrideWalletId: Long? = null,
-        overrideNote: String? = null
+        overrideNote: String? = null,
+        overrideDateMillis: Long? = null
     ): WidgetCommitResult {
         if (items.isEmpty()) return WidgetCommitResult(0)
         val appCtx = context.applicationContext
@@ -168,7 +169,7 @@ object AutoFetchWidgetCommitHelper {
                 note = noteText,
                 amount = Money.fromPaise(amountPaise),
                 type = txType,
-                dateMillis = item.timestampMillis,
+                dateMillis = overrideDateMillis ?: item.timestampMillis,
                 isPaid = true,
                 isRecurring = false,
                 recurringDays = 30,
