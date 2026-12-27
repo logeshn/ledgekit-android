@@ -759,6 +759,47 @@ class FinanceViewModel(
     }
     fun deleteAssociatedTitle(id: Long) = viewModelScope.launch { dao.deleteAssociatedTitleById(id) }
 
+    fun renameOrMergeCategoryTitles(
+        categoryId: Long,
+        sourceTitles: Set<String>,
+        targetTitle: String,
+        onResult: (Int) -> Unit = {}
+    ) = viewModelScope.launch {
+        val cleanTarget = Money.sanitizeText(targetTitle).trim()
+        val normalizedSources = sourceTitles.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        if (cleanTarget.isBlank() || normalizedSources.isEmpty()) {
+            onResult(0)
+            return@launch
+        }
+        val sourceLower = normalizedSources.map { it.lowercase() }.toSet()
+        val matchingTxs = dao.getTransactionsOnce().filter { tx ->
+            tx.categoryId == categoryId && tx.title.trim() in normalizedSources && tx.title.trim() != cleanTarget
+        }
+        matchingTxs.forEach { tx ->
+            repository.updateTransactionSynced(tx.copy(title = cleanTarget))
+        }
+        val existingRules = dao.getAssociatedTitlesOnce().filter { it.categoryId == categoryId }
+        val affectedRules = existingRules.filter { it.title.trim().lowercase() in sourceLower }
+        if (affectedRules.isNotEmpty()) {
+            val hadExact = affectedRules.any { it.isExactMatch }
+            affectedRules.forEach { dao.deleteAssociatedTitleById(it.id) }
+            val stillHasTarget = existingRules.any {
+                it.id !in affectedRules.map { r -> r.id }.toSet() &&
+                    it.title.trim().equals(cleanTarget, ignoreCase = true)
+            }
+            if (!stillHasTarget) {
+                dao.insertAssociatedTitle(
+                    AssociatedTitleEntity(
+                        title = cleanTarget,
+                        categoryId = categoryId,
+                        isExactMatch = hadExact
+                    )
+                )
+            }
+        }
+        onResult(matchingTxs.size)
+    }
+
     fun saveUpiCategoryRule(upiId: String, categoryId: Long) = viewModelScope.launch {
         val cleanUpi = Money.sanitizeText(upiId).trim().lowercase()
         if (cleanUpi.isNotBlank()) {

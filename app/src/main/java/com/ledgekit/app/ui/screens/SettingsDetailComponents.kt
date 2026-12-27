@@ -124,6 +124,7 @@ internal fun EditDataDetailContent(
     onDeleteCategory: (Long) -> Unit,
     onOpenMergeDialog: () -> Unit,
     onAddAssociatedTitle: (String, Long, Boolean) -> Unit,
+    onRenameOrMergeCategoryTitles: (Long, Set<String>, String) -> Unit = { _, _, _ -> },
     onDeleteAssociatedTitle: (Long) -> Unit,
     onAddBudget: (String, Double, Long?, Long) -> Unit,
     onUpdateBudget: (BudgetEntity) -> Unit,
@@ -365,7 +366,9 @@ internal fun EditDataDetailContent(
                     onAddCategory = onAddCategory,
                     onUpdateCategory = onUpdateCategory,
                     onDeleteCategory = onDeleteCategory,
-                    onOpenMergeDialog = onOpenMergeDialog
+                    onOpenMergeDialog = onOpenMergeDialog,
+                    onAddAssociatedTitle = onAddAssociatedTitle,
+                    onRenameOrMergeCategoryTitles = onRenameOrMergeCategoryTitles
                 )
             }
             EditDataSection.TITLES -> {

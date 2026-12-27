@@ -72,6 +72,7 @@ import com.ledgekit.app.data.CategoryIconPack
 import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.CategoryIconPickerSection
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.CategoryTitleAnalytics
 import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
@@ -93,7 +94,9 @@ internal fun CategoryManagerContent(
     onAddCategory: (String, Long?, Boolean, Long, String?) -> Unit,
     onUpdateCategory: (CategoryEntity) -> Unit,
     onDeleteCategory: (Long) -> Unit,
-    onOpenMergeDialog: () -> Unit
+    onOpenMergeDialog: () -> Unit,
+    onAddAssociatedTitle: (String, Long, Boolean) -> Unit = { _, _, _ -> },
+    onRenameOrMergeCategoryTitles: (Long, Set<String>, String) -> Unit = { _, _, _ -> }
 ) {
     val cs = LedgeKitDesign.colors
     var searchQuery by remember { mutableStateOf("") }
@@ -102,9 +105,14 @@ internal fun CategoryManagerContent(
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var preselectedParentId by remember { mutableStateOf<Long?>(null) }
     var preselectedIsIncome by remember { mutableStateOf(false) }
+    var titlesDialogCategory by remember { mutableStateOf<CategoryEntity?>(null) }
+    var titlesDialogParentName by remember { mutableStateOf<String?>(null) }
 
     val txCountByCategory = remember(state.transactions) {
         state.transactions.groupingBy { it.categoryId }.eachCount()
+    }
+    val titleCountByCategory = remember(state.transactions, state.associatedTitles) {
+        CategoryTitleAnalytics.countDistinctTitlesByCategory(state.transactions, state.associatedTitles)
     }
     val subCategoriesByParent = remember(state.categories) {
         state.categories
@@ -299,7 +307,17 @@ internal fun CategoryManagerContent(
                                     )
                                 }
 
-                                Column(modifier = Modifier.weight(1f)) {
+                                val parentTitleCount = titleCountByCategory[parent.id] ?: 0
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            titlesDialogCategory = parent
+                                            titlesDialogParentName = null
+                                        }
+                                        .padding(vertical = 2.dp)
+                                ) {
                                     Text(
                                         text = parent.name,
                                         color = cs.textPrimary,
@@ -309,9 +327,11 @@ internal fun CategoryManagerContent(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "${if (parent.isIncome) "Income" else "Expense"} • $totalTxCount ${if (totalTxCount == 1) "transaction" else "transactions"}",
+                                        text = "${if (parent.isIncome) "Income" else "Expense"} • $totalTxCount txns • $parentTitleCount ${if (parentTitleCount == 1) "title" else "titles"}",
                                         color = cs.textSecondary,
-                                        fontSize = LedgeKitTextStyles.Caption5.fontSize
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
@@ -372,10 +392,8 @@ internal fun CategoryManagerContent(
                                         color = cs.surfacePrimary,
                                         border = BorderStroke(1.dp, cs.borderPrimary),
                                         modifier = Modifier.clickable {
-                                            editingCategory = sub
-                                            preselectedParentId = parent.id
-                                            preselectedIsIncome = sub.isIncome
-                                            showEditor = true
+                                            titlesDialogCategory = sub
+                                            titlesDialogParentName = parent.name
                                         }
                                     ) {
                                         Row(
@@ -442,6 +460,36 @@ internal fun CategoryManagerContent(
                 }
             }
         }
+    }
+
+    titlesDialogCategory?.let { selectedCat ->
+        val catTitles = remember(selectedCat.id, state.transactions, state.associatedTitles) {
+            CategoryTitleAnalytics.buildTitlesForCategory(
+                categoryId = selectedCat.id,
+                transactions = state.transactions,
+                associatedTitles = state.associatedTitles
+            )
+        }
+        CategoryTitlesDialog(
+            category = selectedCat,
+            parentName = titlesDialogParentName,
+            titles = catTitles,
+            currencySymbol = state.totalBalanceCurrencySymbol,
+            onRenameOrMergeTitles = { sources, target ->
+                onRenameOrMergeCategoryTitles(selectedCat.id, sources, target)
+            },
+            onAddTitle = { newTitle ->
+                onAddAssociatedTitle(newTitle, selectedCat.id, false)
+            },
+            onEditCategoryDetails = {
+                editingCategory = selectedCat
+                preselectedParentId = selectedCat.parentCategoryId
+                preselectedIsIncome = selectedCat.isIncome
+                titlesDialogCategory = null
+                showEditor = true
+            },
+            onDismiss = { titlesDialogCategory = null }
+        )
     }
 
     if (showEditor) {

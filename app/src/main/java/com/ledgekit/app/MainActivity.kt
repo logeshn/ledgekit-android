@@ -749,6 +749,12 @@ class MainActivity : FragmentActivity() {
                                             }
                                         },
                                         onAddAssociatedTitle = vm::addAssociatedTitle,
+                                        onRenameOrMergeCategoryTitles = { catId, sources, target ->
+                                            vm.renameOrMergeCategoryTitles(catId, sources, target) { count ->
+                                                val msg = if (count > 0) "Updated $count transactions" else "Title updated"
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
                                         onDeleteAssociatedTitle = vm::deleteAssociatedTitle,
                                         onAddBudget = { name, limit, catId, color -> vm.addBudget(name, limit, catId, color) },
                                         onUpdateBudget = vm::updateBudget,
