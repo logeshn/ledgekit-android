@@ -44,10 +44,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.ledgekit.app.data.IndianPetroleumCatalog
 import com.ledgekit.app.data.LapLoadTag
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.LapRouteTag
+import com.ledgekit.app.data.LapSpeedTag
 import com.ledgekit.app.data.LapTerrainTag
 import com.ledgekit.app.data.MileageRidingInsights
 import com.ledgekit.app.data.ReserveBaselineMode
@@ -1408,11 +1410,22 @@ internal fun ReserveLabTabContent(
                     )
                 }
 
+                // Petroleum Mileage Insights (Low / Avg / Max per fuel brand)
+                item(key = "analytics_petroleum_insights") {
+                    PetroleumMileageInsightsCard(
+                        pal = pal,
+                        insights = summary.petroleumInsights,
+                        cityInsights = summary.petroleumCityInsights,
+                        currencySymbol = currencySymbol
+                    )
+                }
+
                 // Condition Breakdowns (compact until 2+ conditions are logged)
                 item {
                     val hasComparison = summary.loadBreakdown.size > 1 ||
                         summary.terrainBreakdown.size > 1 ||
-                        summary.routeBreakdown.size > 1
+                        summary.routeBreakdown.size > 1 ||
+                        summary.speedBreakdown.size > 1
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         color = pal.s1,
@@ -1444,6 +1457,7 @@ internal fun ReserveLabTabContent(
                                 BreakdownSection(pal, "Load (Single vs Doubles)", summary.loadBreakdown, HeroGradMid)
                                 BreakdownSection(pal, "Terrain (Flat vs Hill)", summary.terrainBreakdown, LabHillAmber)
                                 BreakdownSection(pal, "Route (City vs Highway)", summary.routeBreakdown, LabHighwayGreen)
+                                BreakdownSection(pal, "Speed (Low vs Normal vs High)", summary.speedBreakdown, pal.blue)
                             } else if (summary.validLapCount > 0) {
                                 val loadName = summary.loadBreakdown.firstOrNull()?.label ?: "Single"
                                 val terrainName = summary.terrainBreakdown.firstOrNull()?.label ?: "Flat"
@@ -2309,6 +2323,9 @@ private fun TimelineEventRow(
                         add(reserveEvent.loadTag.label)
                         add(reserveEvent.terrainTag.label)
                         add(reserveEvent.routeTag.label)
+                        if (reserveEvent.speedTag != LapSpeedTag.NORMAL) {
+                            add("${reserveEvent.speedTag.label} speed")
+                        }
                         if (reserveEvent.triggerTag != ReserveTriggerTag.NORMAL) {
                             add(reserveEvent.triggerTag.label)
                         }
@@ -2320,6 +2337,10 @@ private fun TimelineEventRow(
                         bg = TimelineBluePillBg,
                         fg = TimelineBluePillFg
                     )
+                }
+                val petroleumTag = fillEvent?.petroleumName?.trim().orEmpty()
+                if (petroleumTag.isNotBlank()) {
+                    TagPill(petroleumTag, pal.pbg, pal.ptx)
                 }
             }
 
@@ -2680,6 +2701,8 @@ internal fun AddReserveLabEventDialog(
     initialAutoSyncFuelLog: Boolean,
     initialReserveEvent: ReserveLabEvent? = null,
     initialFillEvent: ReserveLabEvent? = null,
+    customPetroleums: List<String> = emptyList(),
+    onAddCustomPetroleum: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (List<ReserveLabEvent>, Boolean) -> Unit
 ) {
@@ -2719,6 +2742,7 @@ internal fun AddReserveLabEventDialog(
             ?: if (isEditing) "" else defaultCity
         mutableStateOf(initCity)
     }
+    var petroleumInput by remember { mutableStateOf(initialFillEvent?.petroleumName.orEmpty()) }
     var noteInput by remember { mutableStateOf(initialFillEvent?.note?.ifBlank { initialReserveEvent?.note } ?: initialReserveEvent?.note.orEmpty()) }
     var tagsExpanded by remember { mutableStateOf(false) }
 
@@ -2726,6 +2750,7 @@ internal fun AddReserveLabEventDialog(
     var loadTag by remember { mutableStateOf(baseEvent?.loadTag ?: LapLoadTag.SINGLE) }
     var terrainTag by remember { mutableStateOf(baseEvent?.terrainTag ?: LapTerrainTag.FLAT) }
     var routeTag by remember { mutableStateOf(baseEvent?.routeTag ?: LapRouteTag.CITY) }
+    var speedTag by remember { mutableStateOf(baseEvent?.speedTag ?: LapSpeedTag.NORMAL) }
     var triggerTag by remember { mutableStateOf(baseEvent?.triggerTag ?: ReserveTriggerTag.NORMAL) }
 
     // Custom LedgeKit Date & Time Picker state
@@ -2961,6 +2986,12 @@ internal fun AddReserveLabEventDialog(
                             modifier = Modifier.weight(0.9f)
                         )
                     }
+                    PetroleumBrandDropdownField(
+                        value = petroleumInput,
+                        onValueChange = { petroleumInput = it },
+                        customPetroleums = customPetroleums,
+                        onAddCustomPetroleum = onAddCustomPetroleum
+                    )
                 }
 
                 // Collapsible quiet Ride Tags (replaces 4 loud blue button rows)
@@ -2971,6 +3002,8 @@ internal fun AddReserveLabEventDialog(
                         append(terrainTag.label)
                         append(" · ")
                         append(routeTag.label)
+                        append(" · ")
+                        append("${speedTag.label} speed")
                         if (triggerTag != ReserveTriggerTag.NORMAL) {
                             append(" · ")
                             append(triggerTag.label)
@@ -3004,6 +3037,7 @@ internal fun AddReserveLabEventDialog(
                                     QuietTagLine(pal, "Load", LapLoadTag.entries.map { it to it.label }, loadTag) { loadTag = it }
                                     QuietTagLine(pal, "Terrain", LapTerrainTag.entries.map { it to it.label }, terrainTag) { terrainTag = it }
                                     QuietTagLine(pal, "Route", LapRouteTag.entries.map { it to it.label }, routeTag) { routeTag = it }
+                                    QuietTagLine(pal, "Speed", LapSpeedTag.entries.map { it to it.label }, speedTag) { speedTag = it }
                                     QuietTagLine(pal, "Trigger", ReserveTriggerTag.entries.map { it to it.label }, triggerTag) { triggerTag = it }
                                 }
                             }
@@ -3172,11 +3206,18 @@ internal fun AddReserveLabEventDialog(
                                         loadTag = loadTag,
                                         terrainTag = terrainTag,
                                         routeTag = routeTag,
+                                        speedTag = speedTag,
                                         triggerTag = triggerTag
                                     )
                                 )
                             }
                             if (includeFill && fillOdoVal != null) {
+                                val cleanPetroleum = IndianPetroleumCatalog.normalizeName(petroleumInput)
+                                if (cleanPetroleum.isNotBlank() &&
+                                    !IndianPetroleumCatalog.hasExactMatch(cleanPetroleum, customPetroleums)
+                                ) {
+                                    onAddCustomPetroleum(cleanPetroleum)
+                                }
                                 eventsToSave.add(
                                     ReserveLabEvent(
                                         id = initialFillEvent?.id ?: java.util.UUID.randomUUID().toString(),
@@ -3188,10 +3229,12 @@ internal fun AddReserveLabEventDialog(
                                         pricePerLiter = priceInput.toDoubleOrNull() ?: 0.0,
                                         liters = litersInput.toDoubleOrNull() ?: 0.0,
                                         city = cityInput.trim(),
+                                        petroleumName = cleanPetroleum,
                                         note = noteInput.trim(),
                                         loadTag = loadTag,
                                         terrainTag = terrainTag,
                                         routeTag = routeTag,
+                                        speedTag = speedTag,
                                         triggerTag = triggerTag,
                                         copiedToFuelLogId = initialFillEvent?.copiedToFuelLogId
                                     )

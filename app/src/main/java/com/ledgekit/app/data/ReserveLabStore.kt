@@ -39,6 +39,12 @@ enum class LapRouteTag(val label: String) {
     MIXED("Mixed")
 }
 
+enum class LapSpeedTag(val label: String) {
+    LOW("Low"),
+    NORMAL("Normal"),
+    HIGH("High")
+}
+
 enum class ReserveTriggerTag(val label: String) {
     NORMAL("Normal"),
     SLOPE("Slope"),
@@ -55,10 +61,12 @@ data class ReserveLabEvent(
     val pricePerLiter: Double = 0.0,
     val liters: Double = 0.0,
     val city: String = "",
+    val petroleumName: String = "",
     val note: String = "",
     val loadTag: LapLoadTag = LapLoadTag.SINGLE,
     val terrainTag: LapTerrainTag = LapTerrainTag.FLAT,
     val routeTag: LapRouteTag = LapRouteTag.CITY,
+    val speedTag: LapSpeedTag = LapSpeedTag.NORMAL,
     val triggerTag: ReserveTriggerTag = ReserveTriggerTag.NORMAL,
     val excludedOverride: Boolean? = null,
     val copiedToFuelLogId: String? = null
@@ -78,8 +86,10 @@ data class ReserveLabLap(
     val loadTag: LapLoadTag,
     val terrainTag: LapTerrainTag,
     val routeTag: LapRouteTag,
+    val speedTag: LapSpeedTag = LapSpeedTag.NORMAL,
     val triggerTag: ReserveTriggerTag,
     val city: String,
+    val petroleumName: String = "",
     val isLowSample: Boolean,
     val isAnomaly: Boolean,
     val isExcluded: Boolean,
@@ -126,7 +136,10 @@ data class ReserveLabSummary(
     val lapsChrono: List<ReserveLabLap>,
     val loadBreakdown: List<ReserveLabBreakdownItem>,
     val terrainBreakdown: List<ReserveLabBreakdownItem>,
-    val routeBreakdown: List<ReserveLabBreakdownItem>
+    val routeBreakdown: List<ReserveLabBreakdownItem>,
+    val speedBreakdown: List<ReserveLabBreakdownItem> = emptyList(),
+    val petroleumInsights: List<PetroleumMileageInsight> = emptyList(),
+    val petroleumCityInsights: List<PetroleumMileageInsight> = emptyList()
 )
 
 /**
@@ -141,11 +154,39 @@ object ReserveLabStore {
     private const val KEY_CUSTOM_RATE = "reserve_lab_custom_rate"
     private const val KEY_AUTO_SYNC_FUEL_LOG = "reserve_lab_auto_sync_fuel_log"
     private const val KEY_IMPORTED_FUEL_IDS = "reserve_lab_imported_fuel_ids_v1"
+    private const val KEY_CUSTOM_PETROLEUMS = "reserve_lab_custom_petroleums_v1"
     private const val LOW_SAMPLE_LITERS_THRESHOLD = 2.5
     private const val ANOMALY_MEDIAN_MULTIPLIER = 1.35
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun loadCustomPetroleums(context: Context): List<String> {
+        val raw = prefs(context).getString(KEY_CUSTOM_PETROLEUMS, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList<String> {
+                for (i in 0 until arr.length()) {
+                    val v = IndianPetroleumCatalog.normalizeName(arr.optString(i, ""))
+                    if (v.isNotBlank() && none { it.equals(v, ignoreCase = true) }) {
+                        add(v)
+                    }
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun addCustomPetroleum(context: Context, name: String): List<String> {
+        val clean = IndianPetroleumCatalog.normalizeName(name)
+        val existing = loadCustomPetroleums(context)
+        if (clean.isBlank()) return existing
+        if (IndianPetroleumCatalog.hasExactMatch(clean, existing)) return existing
+        val next = listOf(clean) + existing
+        val arr = JSONArray()
+        next.forEach { arr.put(it) }
+        prefs(context).edit().putString(KEY_CUSTOM_PETROLEUMS, arr.toString()).apply()
+        return next
+    }
 
     fun loadAutoSyncFuelLog(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_SYNC_FUEL_LOG, true)
@@ -289,6 +330,7 @@ object ReserveLabStore {
                         pricePerLiter = entry.pricePerLiter,
                         liters = entry.liters,
                         city = entry.city,
+                        petroleumName = entry.petroleumName,
                         note = entry.note,
                         copiedToFuelLogId = entry.id
                     )
@@ -316,6 +358,7 @@ object ReserveLabStore {
                         pricePerLiter = entry.pricePerLiter,
                         liters = entry.liters,
                         city = entry.city,
+                        petroleumName = entry.petroleumName,
                         note = entry.note,
                         copiedToFuelLogId = entry.id
                     )
@@ -343,10 +386,12 @@ object ReserveLabStore {
         put("pricePerLiter", e.pricePerLiter)
         put("liters", e.liters)
         put("city", e.city)
+        put("petroleumName", e.petroleumName)
         put("note", e.note)
         put("loadTag", e.loadTag.name)
         put("terrainTag", e.terrainTag.name)
         put("routeTag", e.routeTag.name)
+        put("speedTag", e.speedTag.name)
         put("triggerTag", e.triggerTag.name)
         if (e.excludedOverride != null) put("excludedOverride", e.excludedOverride)
         if (!e.copiedToFuelLogId.isNullOrBlank()) put("copiedToFuelLogId", e.copiedToFuelLogId)
@@ -363,10 +408,12 @@ object ReserveLabStore {
         pricePerLiter = o.optDouble("pricePerLiter", 0.0),
         liters = o.optDouble("liters", 0.0),
         city = o.optString("city", ""),
+        petroleumName = o.optString("petroleumName", ""),
         note = o.optString("note", ""),
         loadTag = LapLoadTag.entries.firstOrNull { it.name == o.optString("loadTag") } ?: LapLoadTag.SINGLE,
         terrainTag = LapTerrainTag.entries.firstOrNull { it.name == o.optString("terrainTag") } ?: LapTerrainTag.FLAT,
         routeTag = LapRouteTag.entries.firstOrNull { it.name == o.optString("routeTag") } ?: LapRouteTag.CITY,
+        speedTag = LapSpeedTag.entries.firstOrNull { it.name == o.optString("speedTag") } ?: LapSpeedTag.NORMAL,
         triggerTag = ReserveTriggerTag.entries.firstOrNull { it.name == o.optString("triggerTag") } ?: ReserveTriggerTag.NORMAL,
         excludedOverride = if (o.has("excludedOverride")) o.optBoolean("excludedOverride") else null,
         copiedToFuelLogId = o.optString("copiedToFuelLogId").takeIf { it.isNotBlank() }
@@ -404,6 +451,7 @@ object ReserveLabStore {
         var openCost = 0.0
         var openFills = 0
         val openFillLiters = mutableListOf<Double>()
+        val openFillPetroleums = mutableListOf<Triple<String, String, Double>>()
         var anchorOdo: Double? = null
 
         data class RawLap(
@@ -414,7 +462,9 @@ object ReserveLabStore {
             val distanceKm: Double,
             val liters: Double,
             val costInr: Double,
-            val fillLitersBreakdown: List<Double>
+            val fillLitersBreakdown: List<Double>,
+            val petroleumName: String,
+            val fillCity: String
         )
 
         val rawLaps = mutableListOf<RawLap>()
@@ -428,12 +478,26 @@ object ReserveLabStore {
                     openCost += e.amountInr
                     openFills += 1
                     openFillLiters += e.liters
+                    val pName = IndianPetroleumCatalog.normalizeName(e.petroleumName)
+                    val fCity = IndianPetroleumCatalog.normalizeName(e.city)
+                    if (pName.isNotBlank()) {
+                        openFillPetroleums += Triple(pName, fCity, e.liters)
+                    }
                 }
             } else {
                 // RESERVE_HIT
                 val prevAnchor = anchorOdo
                 if (prevAnchor != null && openLiters > 0.0 && e.odometerKm > prevAnchor) {
                     val dist = e.odometerKm - prevAnchor
+                    val dominantTriple = openFillPetroleums
+                        .groupBy { it.first.lowercase() }
+                        .values
+                        .maxByOrNull { grp -> grp.sumOf { it.third } }
+                        ?.firstOrNull()
+                    val dominantPetroleum = dominantTriple?.first.orEmpty()
+                    val dominantFillCity = dominantTriple?.second?.ifBlank {
+                        IndianPetroleumCatalog.normalizeName(e.city)
+                    } ?: IndianPetroleumCatalog.normalizeName(e.city)
                     rawLaps += RawLap(
                         index = rawLaps.size + 1,
                         endEvent = e,
@@ -442,7 +506,9 @@ object ReserveLabStore {
                         distanceKm = dist,
                         liters = openLiters,
                         costInr = openCost,
-                        fillLitersBreakdown = openFillLiters.toList()
+                        fillLitersBreakdown = openFillLiters.toList(),
+                        petroleumName = dominantPetroleum,
+                        fillCity = dominantFillCity
                     )
                 }
                 anchorOdo = e.odometerKm
@@ -450,6 +516,7 @@ object ReserveLabStore {
                 openCost = 0.0
                 openFills = 0
                 openFillLiters.clear()
+                openFillPetroleums.clear()
             }
         }
 
@@ -491,8 +558,10 @@ object ReserveLabStore {
                 loadTag = rl.endEvent.loadTag,
                 terrainTag = rl.endEvent.terrainTag,
                 routeTag = rl.endEvent.routeTag,
+                speedTag = rl.endEvent.speedTag,
                 triggerTag = rl.endEvent.triggerTag,
-                city = rl.endEvent.city,
+                city = rl.fillCity.ifBlank { rl.endEvent.city },
+                petroleumName = rl.petroleumName,
                 isLowSample = isLowSample,
                 isAnomaly = isAnomaly,
                 isExcluded = isExcluded,
@@ -584,6 +653,9 @@ object ReserveLabStore {
                 }
                 .sortedByDescending { it.avgMileageKmPerL }
 
+        val petroleumInsights = computePetroleumInsights(sorted, validLaps, includeCity = false)
+        val petroleumCityInsights = computePetroleumInsights(sorted, validLaps, includeCity = true)
+
         return ReserveLabSummary(
             vehicleName = vehicleName,
             baselineMode = baselineMode,
@@ -614,7 +686,77 @@ object ReserveLabStore {
             lapsChrono = lapsChrono,
             loadBreakdown = buildBreakdown { it.loadTag.label },
             terrainBreakdown = buildBreakdown { it.terrainTag.label },
-            routeBreakdown = buildBreakdown { it.routeTag.label }
+            routeBreakdown = buildBreakdown { it.routeTag.label },
+            speedBreakdown = buildBreakdown { it.speedTag.label },
+            petroleumInsights = petroleumInsights,
+            petroleumCityInsights = petroleumCityInsights
+        )
+    }
+
+    private fun computePetroleumInsights(
+        sortedEvents: List<ReserveLabEvent>,
+        validLaps: List<ReserveLabLap>,
+        includeCity: Boolean
+    ): List<PetroleumMileageInsight> {
+        val fillsByKey = linkedMapOf<String, MutableList<ReserveLabEvent>>()
+        val displayByKey = linkedMapOf<String, Pair<String, String>>()
+        for (ev in sortedEvents) {
+            if (ev.type != ReserveLabEventType.FILL_UP) continue
+            val cleanBrand = IndianPetroleumCatalog.normalizeName(ev.petroleumName)
+            if (cleanBrand.isBlank()) continue
+            val cleanCity = if (includeCity) IndianPetroleumCatalog.normalizeName(ev.city) else ""
+            val key = if (includeCity) "${cleanBrand.lowercase()}|${cleanCity.lowercase()}" else cleanBrand.lowercase()
+            displayByKey.putIfAbsent(key, cleanBrand to cleanCity)
+            fillsByKey.getOrPut(key) { mutableListOf() }.add(ev)
+        }
+
+        val lapsByKey = linkedMapOf<String, MutableList<ReserveLabLap>>()
+        for (lap in validLaps) {
+            val cleanBrand = IndianPetroleumCatalog.normalizeName(lap.petroleumName)
+            if (cleanBrand.isBlank()) continue
+            val cleanCity = if (includeCity) IndianPetroleumCatalog.normalizeName(lap.city) else ""
+            val key = if (includeCity) "${cleanBrand.lowercase()}|${cleanCity.lowercase()}" else cleanBrand.lowercase()
+            displayByKey.putIfAbsent(key, cleanBrand to cleanCity)
+            lapsByKey.getOrPut(key) { mutableListOf() }.add(lap)
+        }
+
+        return displayByKey.entries.map { (key, brandAndCity) ->
+            val (displayName, displayCity) = brandAndCity
+            val fills = fillsByKey[key].orEmpty()
+            val laps = lapsByKey[key].orEmpty()
+            val fillLiters = fills.sumOf { it.liters }
+            val fillSpend = fills.sumOf { it.amountInr }
+            val lapDist = laps.sumOf { it.distanceKm }
+            val lapLiters = laps.sumOf { it.liters }
+            val lapSpend = laps.sumOf { it.costInr }
+            val avgMileage = if (lapLiters > 0.0) lapDist / lapLiters else null
+            val maxMileage = laps.maxOfOrNull { it.mileageKmPerL }
+            val minMileage = laps.minOfOrNull { it.mileageKmPerL }
+            val avgPrice = if (fillLiters > 0.0 && fillSpend > 0.0) fillSpend / fillLiters else null
+            val avgCostPerKm = if (lapDist > 0.0 && lapSpend > 0.0) lapSpend / lapDist else null
+            val kmPer100 = if (lapSpend > 0.0 && lapDist > 0.0) (lapDist / lapSpend) * 100.0 else null
+
+            PetroleumMileageInsight(
+                petroleumName = displayName,
+                city = displayCity,
+                lapCount = laps.size,
+                fillCount = fills.size,
+                totalDistanceKm = lapDist,
+                totalLiters = if (fillLiters > 0.0) fillLiters else lapLiters,
+                totalSpendInr = if (fillSpend > 0.0) fillSpend else lapSpend,
+                avgMileageKmPerL = avgMileage,
+                maxMileageKmPerL = maxMileage,
+                minMileageKmPerL = minMileage,
+                avgPricePerLiter = avgPrice,
+                avgCostPerKm = avgCostPerKm,
+                kmPer100Inr = kmPer100
+            )
+        }.sortedWith(
+            compareByDescending<PetroleumMileageInsight> { it.avgMileageKmPerL != null }
+                .thenBy { it.avgCostPerKm ?: Double.MAX_VALUE }
+                .thenByDescending { it.avgMileageKmPerL ?: 0.0 }
+                .thenByDescending { it.fillCount }
+                .thenBy { it.petroleumName.lowercase() }
         )
     }
 
@@ -668,7 +810,8 @@ object ReserveLabStore {
             isFullTank = false,
             isReserve = isReserve,
             note = combinedNote,
-            city = fillEvent.city.trim()
+            city = fillEvent.city.trim(),
+            petroleumName = IndianPetroleumCatalog.normalizeName(fillEvent.petroleumName)
         )
     }
 

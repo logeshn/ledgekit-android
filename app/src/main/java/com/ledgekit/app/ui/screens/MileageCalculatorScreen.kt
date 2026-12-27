@@ -94,6 +94,7 @@ fun MileageCalculatorScreen(
     }
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Calc, 1 = Fuel Log, 2 = GPS Trip
     var labEvents by remember { mutableStateOf<List<ReserveLabEvent>>(emptyList()) }
+    var customPetroleums by remember { mutableStateOf<List<String>>(emptyList()) }
     var labAutoSyncFuelLog by remember { mutableStateOf(true) }
     var showAddLabEventDialog by remember { mutableStateOf(false) }
     var editingLabPair by remember { mutableStateOf<Pair<ReserveLabEvent?, ReserveLabEvent?>?>(null) }
@@ -157,6 +158,7 @@ fun MileageCalculatorScreen(
         entries = loadedEntries
         savedGpsTrips = GpsOdometerStore.loadTrips(context)
         labEvents = ReserveLabStore.importMissingFromFuelEntries(context, loadedEntries)
+        customPetroleums = ReserveLabStore.loadCustomPetroleums(context)
         labAutoSyncFuelLog = ReserveLabStore.loadAutoSyncFuelLog(context)
         labBaselineMode = ReserveLabStore.loadBaselineMode(context)
         val savedCustom = ReserveLabStore.loadCustomMileage(context)
@@ -762,6 +764,7 @@ fun MileageCalculatorScreen(
                                     newEntry.pricePerLiter
                                 ) +
                                     (if (newEntry.isReserve) " • Reserve" else "") +
+                                    (if (newEntry.petroleumName.isNotBlank()) " • ${newEntry.petroleumName}" else "") +
                                     (if (cleanCity.isNotBlank()) " • ${newEntry.vehicleName}" else "") +
                                     if (newEntry.note.isNotBlank()) " • ${newEntry.note}" else "",
                                 amount = newEntry.amountPaid,
@@ -910,6 +913,10 @@ fun MileageCalculatorScreen(
             initialAutoSyncFuelLog = false,
             initialReserveEvent = activeEditPair.first,
             initialFillEvent = activeEditPair.second,
+            customPetroleums = customPetroleums,
+            onAddCustomPetroleum = { name ->
+                customPetroleums = ReserveLabStore.addCustomPetroleum(context, name)
+            },
             onDismiss = { editingLabPair = null },
             onSave = { updatedEvents, _ ->
                 val removeIds = setOfNotNull(activeEditPair.first?.id, activeEditPair.second?.id)
@@ -929,6 +936,10 @@ fun MileageCalculatorScreen(
             lastKnownOdo = lastLabOdo,
             currencySymbol = currencySymbol,
             initialAutoSyncFuelLog = labAutoSyncFuelLog,
+            customPetroleums = customPetroleums,
+            onAddCustomPetroleum = { name ->
+                customPetroleums = ReserveLabStore.addCustomPetroleum(context, name)
+            },
             onDismiss = { showAddLabEventDialog = false },
             onSave = { newEvents, shouldSync ->
                 var updatedLab = labEvents
@@ -962,6 +973,7 @@ fun MileageCalculatorScreen(
                                     newEntry.pricePerLiter
                                 ) +
                                     (if (newEntry.isReserve) " • Reserve" else "") +
+                                    (if (newEntry.petroleumName.isNotBlank()) " • ${newEntry.petroleumName}" else "") +
                                     (if (cleanCity.isNotBlank()) " • ${newEntry.vehicleName}" else "") +
                                     if (newEntry.note.isNotBlank()) " • ${newEntry.note}" else "",
                                 amount = newEntry.amountPaid,
