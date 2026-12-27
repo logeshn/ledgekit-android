@@ -49,6 +49,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.ledgekit.app.data.AmountInputHelper
 import com.ledgekit.app.data.BackupAndCsvManager
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.data.TitleSuggestionSearch
 import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.StatementImportReconciler
 import com.ledgekit.app.data.TransactionEntity
@@ -268,36 +269,26 @@ fun AddTransactionSheet(
     }
 
     val filteredTitleSuggestions = remember(title, allTitleSuggestions, categoryById) {
-        val q = title.trim()
-        if (q.isBlank()) {
-            allTitleSuggestions.take(8)
-        } else {
-            val normQ = q.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
-            allTitleSuggestions
-                .filter { sug ->
-                    !sug.title.equals(q, ignoreCase = true) &&
-                        Money.relaxedSearchMatches(q, sug.title, categoryById[sug.categoryId]?.name.orEmpty(), sug.sampleNote)
-                }
-                .sortedWith(
-                    compareByDescending<TitleSuggestion> { sug ->
-                        val normTitle = sug.title.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
-                        when {
-                            normTitle == normQ -> 3
-                            normTitle.startsWith(normQ) -> 2
-                            normTitle.contains(normQ) -> 1
-                            else -> 0
-                        }
-                    }.thenByDescending { it.count }
-                )
-                .take(8)
-        }
+        TitleSuggestionSearch.filterAndRank(
+            query = title,
+            suggestions = allTitleSuggestions,
+            titleOf = { it.title },
+            categoryNameOf = { categoryById[it.categoryId]?.name.orEmpty() },
+            countOf = { it.count },
+            limit = 8
+        )
     }
 
     fun applyTitleAutoCategory(newTitle: String) {
         if (txType == TxType.TRANSFER || initialTx != null || categoryManuallyChosen) return
-        val exact = allTitleSuggestions.firstOrNull { it.title.equals(newTitle.trim(), ignoreCase = true) }
-        if (exact != null) {
-            selectedCategoryId = exact.categoryId
+        val matchedCatId = TitleSuggestionSearch.findBestAutoCategoryId(
+            query = newTitle,
+            suggestions = allTitleSuggestions,
+            titleOf = { it.title },
+            categoryIdOf = { it.categoryId }
+        )
+        if (matchedCatId != null) {
+            selectedCategoryId = matchedCatId
             categorySelected = true
             return
         }
@@ -462,10 +453,8 @@ fun AddTransactionSheet(
                         "0"
                     }
                 }
-                val fullFormSuggestions = remember(filteredTitleSuggestions, title) {
-                    val trimmed = title.trim()
+                val fullFormSuggestions = remember(filteredTitleSuggestions) {
                     filteredTitleSuggestions
-                        .filterNot { it.title.equals(trimmed, ignoreCase = true) }
                         .take(5)
                         .map { it.title to it.categoryId }
                 }
