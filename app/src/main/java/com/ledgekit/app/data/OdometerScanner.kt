@@ -450,6 +450,18 @@ object OdometerScanner {
             } finally {
                 runCatching { baseBitmap?.recycle() }
                 runCatching { recognizer?.close() }
+                deleteTempCaptureIfOwned(appCtx, uri)
+            }
+        }
+    }
+
+    private fun deleteTempCaptureIfOwned(context: Context, uri: Uri) {
+        val lastSeg = uri.lastPathSegment ?: return
+        if (!lastSeg.startsWith("odo_") || !lastSeg.endsWith(".jpg")) return
+        runCatching {
+            val file = File(File(context.cacheDir, "odometer_scans"), File(lastSeg).name)
+            if (file.exists() && file.isFile) {
+                file.delete()
             }
         }
     }

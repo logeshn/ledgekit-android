@@ -318,6 +318,19 @@ object BackupSyncMerger {
             put("mileage", mergedMileage)
             put("businessKhataInventory", mergedKhata)
             put("debtManager", mergeDebtManager(base?.optJSONArray("debtManager"), remote.optJSONArray("debtManager"), local.optJSONArray("debtManager"), remoteTs, localTs, preferLocalOnTie, ctx))
+            for (secKey in SecondaryStoresBackupHelper.OPTIONAL_SNAPSHOT_KEYS) {
+                val mergedSec = mergeOptionalSecondaryObject(
+                    base?.optJSONObject(secKey),
+                    remote.optJSONObject(secKey),
+                    local.optJSONObject(secKey),
+                    remoteTs,
+                    localTs,
+                    preferLocalOnTie
+                )
+                if (mergedSec != null) {
+                    put(secKey, mergedSec)
+                }
+            }
             put("syncFieldClocks", ctx.mergedClocks)
             put("checksumSha256", BackupAndCsvManager.computeBackupChecksum(this))
         }
@@ -842,4 +855,26 @@ object BackupSyncMerger {
         }
         return out
     }
+
+    private fun mergeOptionalSecondaryObject(
+        baseObj: JSONObject?,
+        remoteObj: JSONObject?,
+        localObj: JSONObject?,
+        remoteTs: Long,
+        localTs: Long,
+        preferLocalOnTie: Boolean
+    ): JSONObject? {
+        if (remoteObj == null && localObj == null) return null
+        if (remoteObj == null) return JSONObject(localObj.toString())
+        if (localObj == null) return JSONObject(remoteObj.toString())
+        val baseStr = baseObj?.toString()
+        val remoteStr = remoteObj.toString()
+        val localStr = localObj.toString()
+        if (remoteStr == localStr) return JSONObject(localStr)
+        if (baseStr != null && remoteStr == baseStr) return JSONObject(localStr)
+        if (baseStr != null && localStr == baseStr) return JSONObject(remoteStr)
+        val pickLocal = localTs > remoteTs || (localTs == remoteTs && preferLocalOnTie)
+        return JSONObject(if (pickLocal) localStr else remoteStr)
+    }
+
 }

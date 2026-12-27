@@ -209,6 +209,7 @@ object BackupAndCsvManager {
                     root.put("businessKhataInventory", JSONObject(BusinessKhataAndInventoryStore.toJson(khataSnap)))
                 }
             }.onFailure { AppLogger.warn("Failed exporting khata/inventory: ${it.message}", tag = "Backup") }
+            SecondaryStoresBackupHelper.exportAllInto(context, root)
         }
 
         root.put("checksumSha256", computeBackupChecksum(root))
@@ -233,7 +234,7 @@ object BackupAndCsvManager {
             digest.update('\n'.code.toByte())
         }
         // Include v11 secondary stores in checksum when present while staying backward-compatible with v4 backups
-        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage", "businessKhataInventory", "debtManager")
+        val optionalSecondaryKeys = listOf("recurringBills", "splitBills", "mileage", "businessKhataInventory", "debtManager") + SecondaryStoresBackupHelper.OPTIONAL_SNAPSHOT_KEYS
         for (k in optionalSecondaryKeys) {
             if (root.has(k)) {
                 val v = root.opt(k)?.toString() ?: ""
@@ -510,6 +511,7 @@ object BackupAndCsvManager {
                     }.onFailure { AppLogger.warn("Khata/Inventory restore failed: ${it.message}", tag = "Restore") }
                 }
             }
+            SecondaryStoresBackupHelper.restoreAllFrom(context, root)
         }
         return parsedTxs.size
     }
