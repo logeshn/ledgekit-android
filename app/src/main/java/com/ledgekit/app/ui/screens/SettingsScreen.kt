@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.MonitorWeight
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.MaterialTheme
@@ -137,7 +138,8 @@ fun SettingsScreen(
     onOpenDebtManager: () -> Unit = {},
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
-    onOpenStatementImport: () -> Unit = {}
+    onOpenStatementImport: () -> Unit = {},
+    onOpenHub2027: () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var activeHubSheet by remember { mutableStateOf(MoreHubSheet.NONE) }
@@ -240,6 +242,17 @@ fun SettingsScreen(
     )
 
     val allTools = buildList {
+        add(
+            MoreListRowItem(
+                id = "hub_2027",
+                icon = Icons.Default.EmojiEvents,
+                accentColor = CoreColors.Primary600,
+                title = "2027 Hub (Vault, Goals & Reminders)",
+                subtitle = "Blind daily investment vault, 2027 resolutions scorecard & daily alerts",
+                searchKeywords = "2027 hub vault blind investment upi resolutions goals scorecard reminders notifications",
+                onClick = onOpenHub2027
+            )
+        )
         add(
             MoreListRowItem(
                 id = "ask",

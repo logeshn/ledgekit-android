@@ -12,7 +12,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.activity.compose.rememberLauncherForActivityResult
+import com.ledgekit.app.data.DailyReminderNotificationManager
 import com.ledgekit.app.ui.navigation.LedgeKitRoute
+import com.ledgekit.app.ui.screens.Hub2027Screen
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -347,6 +349,18 @@ class MainActivity : FragmentActivity() {
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+
+            LaunchedEffect(Unit) {
+                DailyReminderNotificationManager.rescheduleAll(context)
+                val notifRoute = intent?.getStringExtra(DailyReminderNotificationManager.EXTRA_REMINDER_ROUTE)
+                if (!notifRoute.isNullOrBlank()) {
+                    intent?.removeExtra(DailyReminderNotificationManager.EXTRA_REMINDER_ROUTE)
+                    when (val dest = LedgeKitRoute.fromRoute(notifRoute)) {
+                        LedgeKitRoute.Home -> navigateToTab(0)
+                        else -> navigateToOverlay(dest)
+                    }
+                }
             }
 
             // Consume Home Screen Widget quick actions via typed LedgeKitRoute
@@ -704,6 +718,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenAskLedgeKit = { showAskLedgeKit = true },
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
                                         onOpenStatementImport = { navigateToOverlay(LedgeKitRoute.StatementImport) },
+                                        onOpenHub2027 = { navigateToOverlay(LedgeKitRoute.Hub2027) },
                                         onToggleBiometricLock = { enable ->
                                             if (enable) {
                                                 if (!canUseBiometricAuth()) {
@@ -946,6 +961,11 @@ class MainActivity : FragmentActivity() {
                                         onSaveUpiCategoryRule = vm::saveUpiCategoryRule,
                                         onUpdateTransaction = vm::updateTransaction,
                                         onImportTransactions = vm::importStatementTransactions
+                                    )
+                                }
+                                composable(LedgeKitRoute.Hub2027.route) {
+                                    Hub2027Screen(
+                                        onBack = { navController.popBackStack() }
                                     )
                                 }
                             }

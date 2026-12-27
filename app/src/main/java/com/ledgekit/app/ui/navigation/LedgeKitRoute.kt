@@ -26,12 +26,13 @@ sealed class LedgeKitRoute(
     data object WeightTracker : LedgeKitRoute("weight", "Weight Tracker", isOverlay = true)
     data object DebtManager : LedgeKitRoute("debt_manager", "Debt Manager", isOverlay = true)
     data object StatementImport : LedgeKitRoute("statement_import", "Statement Importer", isOverlay = true)
+    data object Hub2027 : LedgeKitRoute("hub_2027", "2027 Hub", isOverlay = true)
 
     companion object {
         val ALL_ROUTES: List<LedgeKitRoute> by lazy {
             listOf(
                 Home, Analytics, Budgets, Calendar, Settings,
-                OrderVault, BusinessHub, Mileage, Bills, Splits, WeightTracker, DebtManager, StatementImport
+                OrderVault, BusinessHub, Mileage, Bills, Splits, WeightTracker, DebtManager, StatementImport, Hub2027
             )
         }
 
@@ -55,6 +56,7 @@ sealed class LedgeKitRoute(
                 lower.contains("weight") -> WeightTracker
                 lower.contains("debt") || lower.contains("loan") -> DebtManager
                 lower.contains("statement") -> StatementImport
+                lower.contains("hub_2027") || lower.contains("2027") -> Hub2027
                 lower.contains("analytics") -> Analytics
                 lower.contains("budget") || lower.contains("goal") -> Budgets
                 lower.contains("calendar") -> Calendar

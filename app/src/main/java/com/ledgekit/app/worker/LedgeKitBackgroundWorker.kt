@@ -18,6 +18,7 @@ import com.ledgekit.app.data.FeatureFlagsStore
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.RecurringBillsStore
+import com.ledgekit.app.data.DailyReminderNotificationManager
 import com.ledgekit.app.data.SpendAlertManager
 import com.ledgekit.app.widget.LedgeKitWidgetProvider
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -99,6 +100,7 @@ class LedgeKitBackgroundWorker(
                 if (err is CancellationException) throw err
             }
 
+            runCatching { DailyReminderNotificationManager.rescheduleAll(context) }
             SpendAlertManager.recordBackgroundRun(context)
             Result.success()
         } catch (ce: CancellationException) {
