@@ -16,13 +16,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,7 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.ledgekit.app.data.Hub2027Store
+import com.ledgekit.app.data.Motto2027
 import com.ledgekit.app.data.Resolution2027Item
 import com.ledgekit.app.data.Scorecard2027Item
 import com.ledgekit.app.ui.theme.CoreColors
@@ -48,23 +52,31 @@ import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 @Composable
 internal fun Hub2027ResolutionsSection(
+    motto: Motto2027,
+    personalRules: List<String>,
     resolutions: List<Resolution2027Item>,
     scorecard: List<Scorecard2027Item>,
+    onImportJsonFile: () -> Unit,
+    onImportPastedJson: (String) -> Unit,
+    onExportJsonFile: () -> Unit,
     onToggleScorecard: (String) -> Unit,
     onToggleResolutionAction: (String, String) -> Unit,
     onAddCustomGoal: (String, String) -> Unit,
-    onResetTracker: () -> Unit
+    onResetCheckmarks: () -> Unit,
+    onClearPlan: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    var expandedId by remember { mutableStateOf(resolutions.firstOrNull()?.id ?: "") }
+    var expandedId by remember(resolutions) { mutableStateOf(resolutions.firstOrNull()?.id ?: "") }
     var showAddGoalDialog by remember { mutableStateOf(false) }
+    var showPasteJsonDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
 
+    val hasAnyPlan = resolutions.isNotEmpty() || scorecard.isNotEmpty() || personalRules.isNotEmpty()
     val completedScoreCount = remember(scorecard) { scorecard.count { it.completed } }
     val scoreProgress = if (scorecard.isEmpty()) 0f else completedScoreCount.toFloat() / scorecard.size.toFloat()
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // 1. Motto Hero Banner
+        // 1. Motto Hero Banner + Quick Import/Export Bar
         Surface(
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.fillMaxWidth()
@@ -73,185 +85,305 @@ internal fun Hub2027ResolutionsSection(
                 modifier = Modifier
                     .background(Brush.linearGradient(listOf(CoreColors.Primary600, CoreColors.Primary800)))
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "2027: THE YEAR I EXECUTE",
-                    style = LedgeKitTextStyles.Micro,
-                    fontWeight = FontWeight.SemiBold,
-                    color = CoreColors.Grayscale00.copy(alpha = 0.82f)
-                )
-                Text(
-                    text = "Stop collecting ideas. Start completing them.",
-                    style = LedgeKitTextStyles.Title3,
-                    fontWeight = FontWeight.SemiBold,
-                    color = CoreColors.Grayscale00
-                )
-                Text(
-                    text = "Consistency over urgency · Finish what you start · Keep promises to yourself.",
-                    style = LedgeKitTextStyles.Caption5,
-                    color = CoreColors.Grayscale00.copy(alpha = 0.85f)
-                )
-            }
-        }
-
-        // 2. 2027 Scorecard Card
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = cs.surfacePrimary,
-            border = BorderStroke(1.dp, cs.borderPrimary),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "My 2027 Scorecard",
-                            style = LedgeKitTextStyles.Body4,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cs.textPrimary
-                        )
-                        Text(
-                            text = "$completedScoreCount / ${scorecard.size} completed",
-                            style = LedgeKitTextStyles.Micro,
-                            color = cs.textSuccess
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = motto.badge,
+                        style = LedgeKitTextStyles.Micro,
+                        fontWeight = FontWeight.SemiBold,
+                        color = CoreColors.Grayscale00.copy(alpha = 0.82f)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Surface(
                             shape = CircleShape,
-                            color = cs.surfacePrimarySubtle,
+                            color = CoreColors.Grayscale00.copy(alpha = 0.16f),
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .clickable { showAddGoalDialog = true }
+                                .clickable(onClick = onImportJsonFile)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Add goal",
-                                    tint = cs.actionPrimary,
-                                    modifier = Modifier.size(14.dp)
+                                    imageVector = Icons.Default.UploadFile,
+                                    contentDescription = "Import JSON",
+                                    tint = CoreColors.Grayscale00,
+                                    modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = "Add",
-                                    style = LedgeKitTextStyles.ButtonXsm,
-                                    color = cs.actionPrimary
+                                    text = "Import JSON",
+                                    style = LedgeKitTextStyles.Micro,
+                                    color = CoreColors.Grayscale00
                                 )
                             }
                         }
-                        Surface(
-                            shape = CircleShape,
-                            color = cs.surfaceSecondary,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { showResetConfirm = true }
-                        ) {
-                            Box(modifier = Modifier.padding(6.dp)) {
-                                Icon(
-                                    imageVector = Icons.Default.Refresh,
-                                    contentDescription = "Reset tracker",
-                                    tint = cs.textSecondary,
-                                    modifier = Modifier.size(14.dp)
-                                )
+                        if (hasAnyPlan) {
+                            Surface(
+                                shape = CircleShape,
+                                color = CoreColors.Grayscale00.copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable(onClick = onExportJsonFile)
+                            ) {
+                                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = "Export JSON",
+                                        tint = CoreColors.Grayscale00,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-
-                LinearProgressIndicator(
-                    progress = { scoreProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape),
-                    color = cs.textSuccess,
-                    trackColor = cs.surfaceSecondary
+                Text(
+                    text = motto.headline,
+                    style = LedgeKitTextStyles.Title3,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CoreColors.Grayscale00
                 )
+                if (motto.subtitle.isNotBlank()) {
+                    Text(
+                        text = motto.subtitle,
+                        style = LedgeKitTextStyles.Caption5,
+                        color = CoreColors.Grayscale00.copy(alpha = 0.86f)
+                    )
+                }
+            }
+        }
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    scorecard.forEach { item ->
-                        ScorecardRow(
-                            item = item,
-                            onToggle = { onToggleScorecard(item.id) }
+        // Empty State (privacy-safe for fresh installs & shared APKs)
+        if (!hasAnyPlan) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cs.surfacePrimary,
+                border = BorderStroke(1.dp, cs.borderPrimary),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "No 2027 goals loaded yet",
+                        style = LedgeKitTextStyles.Body4,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.textPrimary
+                    )
+                    Text(
+                        text = "Nothing is pre-filled so your personal plans stay private if you share LedgeKit with others. Import your 2027 JSON file or start adding goals manually.",
+                        style = LedgeKitTextStyles.Caption5,
+                        color = cs.textSecondary
+                    )
+                    Button(
+                        onClick = onImportJsonFile,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = cs.actionPrimary),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.UploadFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
                         )
+                        Text(
+                            text = "  Import 2027 Plan (.json)",
+                            style = LedgeKitTextStyles.ButtonSm
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { showPasteJsonDialog = true },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("Paste JSON", style = LedgeKitTextStyles.ButtonXsm)
+                        }
+                        OutlinedButton(
+                            onClick = { showAddGoalDialog = true },
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text("+ Add Goal", style = LedgeKitTextStyles.ButtonXsm)
+                        }
                     }
                 }
             }
         }
 
-        // 3. Six 2027 Resolutions (Expandable Action Checklists)
-        Text(
-            text = "6 Resolutions for 2027",
-            style = LedgeKitTextStyles.Body4,
-            fontWeight = FontWeight.SemiBold,
-            color = cs.textPrimary,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-
-        resolutions.forEach { res ->
-            ResolutionCard(
-                item = res,
-                isExpanded = expandedId == res.id,
-                onToggleExpand = {
-                    expandedId = if (expandedId == res.id) "" else res.id
-                },
-                onToggleAction = { actId -> onToggleResolutionAction(res.id, actId) }
-            )
-        }
-
-        // 4. 3 Personal Rules Card
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = cs.surfacePrimary,
-            border = BorderStroke(1.dp, cs.borderPrimary),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        // 2. 2027 Scorecard Card
+        if (scorecard.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cs.surfacePrimary,
+                border = BorderStroke(1.dp, cs.borderPrimary),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = "3 Personal Rules for 2027",
-                    style = LedgeKitTextStyles.Body4,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.textPrimary
-                )
-                Hub2027Store.PERSONAL_RULES_2027.forEachIndexed { idx, rule ->
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Top
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = cs.surfacePrimarySubtle,
-                            modifier = Modifier.size(22.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "${idx + 1}",
-                                    style = LedgeKitTextStyles.Micro,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = cs.actionPrimary
-                                )
+                        Column {
+                            Text(
+                                text = "My 2027 Scorecard",
+                                style = LedgeKitTextStyles.Body4,
+                                fontWeight = FontWeight.SemiBold,
+                                color = cs.textPrimary
+                            )
+                            Text(
+                                text = "$completedScoreCount / ${scorecard.size} completed",
+                                style = LedgeKitTextStyles.Micro,
+                                color = cs.textSuccess
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(
+                                shape = CircleShape,
+                                color = cs.surfacePrimarySubtle,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { showAddGoalDialog = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = "Add goal",
+                                        tint = cs.actionPrimary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Text(
+                                        text = "Add",
+                                        style = LedgeKitTextStyles.ButtonXsm,
+                                        color = cs.actionPrimary
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = cs.surfaceSecondary,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { showResetConfirm = true }
+                            ) {
+                                Box(modifier = Modifier.padding(6.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = "Reset tracker",
+                                        tint = cs.textSecondary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
-                        Text(
-                            text = rule,
-                            style = LedgeKitTextStyles.Caption5,
-                            color = cs.textSecondary,
-                            modifier = Modifier.weight(1f)
-                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { scoreProgress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape),
+                        color = cs.textSuccess,
+                        trackColor = cs.surfaceSecondary
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        scorecard.forEach { item ->
+                            ScorecardRow(
+                                item = item,
+                                onToggle = { onToggleScorecard(item.id) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Resolutions Accordion Cards
+        if (resolutions.isNotEmpty()) {
+            Text(
+                text = "2027 Resolutions (${resolutions.size})",
+                style = LedgeKitTextStyles.Body4,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.textPrimary,
+                modifier = Modifier.padding(horizontal = 4.dp)
+            )
+            resolutions.forEach { res ->
+                ResolutionCard(
+                    item = res,
+                    isExpanded = expandedId == res.id,
+                    onToggleExpand = {
+                        expandedId = if (expandedId == res.id) "" else res.id
+                    },
+                    onToggleAction = { actId -> onToggleResolutionAction(res.id, actId) }
+                )
+            }
+        }
+
+        // 4. Personal Rules Card
+        if (personalRules.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = cs.surfacePrimary,
+                border = BorderStroke(1.dp, cs.borderPrimary),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Personal Rules",
+                        style = LedgeKitTextStyles.Body4,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.textPrimary
+                    )
+                    personalRules.forEachIndexed { idx, rule ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = cs.surfacePrimarySubtle,
+                                modifier = Modifier.size(22.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "${idx + 1}",
+                                        style = LedgeKitTextStyles.Micro,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = cs.actionPrimary
+                                    )
+                                }
+                            }
+                            Text(
+                                text = rule,
+                                style = LedgeKitTextStyles.Caption5,
+                                color = cs.textSecondary,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
             }
@@ -268,27 +400,45 @@ internal fun Hub2027ResolutionsSection(
         )
     }
 
+    if (showPasteJsonDialog) {
+        PastePlanJsonDialog(
+            onDismiss = { showPasteJsonDialog = false },
+            onImport = { raw ->
+                onImportPastedJson(raw)
+                showPasteJsonDialog = false
+            }
+        )
+    }
+
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset 2027 Tracker?", style = LedgeKitTextStyles.Title3) },
+            title = { Text("Reset or Clear 2027 Plan?", style = LedgeKitTextStyles.Title3) },
             text = {
                 Text(
-                    text = "This resets all 6 resolution checklists and the 2027 scorecard back to 0 completed. Your Blind Vault deposits are never touched.",
+                    text = "Reset checkmarks back to 0 completed, or clear all imported goals & resolutions. Your Blind Vault deposits are never affected.",
                     style = LedgeKitTextStyles.Caption5
                 )
             },
             confirmButton = {
                 Button(onClick = {
                     showResetConfirm = false
-                    onResetTracker()
+                    onResetCheckmarks()
                 }) {
-                    Text("Reset")
+                    Text("Reset Checkmarks")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showResetConfirm = false }) {
-                    Text("Cancel")
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        showResetConfirm = false
+                        onClearPlan()
+                    }) {
+                        Text("Clear All", color = cs.textError)
+                    }
+                    TextButton(onClick = { showResetConfirm = false }) {
+                        Text("Cancel")
+                    }
                 }
             }
         )
@@ -437,11 +587,13 @@ private fun ResolutionCard(
                     modifier = Modifier.padding(top = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "Goal: ${item.goalSummary}",
-                        style = LedgeKitTextStyles.Caption4,
-                        color = cs.textSecondary
-                    )
+                    if (item.goalSummary.isNotBlank()) {
+                        Text(
+                            text = "Goal: ${item.goalSummary}",
+                            style = LedgeKitTextStyles.Caption4,
+                            color = cs.textSecondary
+                        )
+                    }
                     item.actions.forEach { act ->
                         Row(
                             modifier = Modifier
@@ -517,6 +669,42 @@ private fun AddScorecardGoalDialog(
                 enabled = title.trim().isNotEmpty()
             ) {
                 Text("Add Goal")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun PastePlanJsonDialog(
+    onDismiss: () -> Unit,
+    onImport: (String) -> Unit
+) {
+    var jsonText by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Paste 2027 Plan JSON", style = LedgeKitTextStyles.Title3) },
+        text = {
+            OutlinedTextField(
+                value = jsonText,
+                onValueChange = { jsonText = it },
+                placeholder = { Text("{ \"resolutions\": [...], \"scorecard\": [...] }") },
+                minLines = 5,
+                maxLines = 8,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onImport(jsonText) },
+                enabled = jsonText.trim().startsWith("{")
+            ) {
+                Text("Import")
             }
         },
         dismissButton = {

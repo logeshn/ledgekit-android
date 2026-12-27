@@ -39,6 +39,19 @@ data class Scorecard2027Item(
     val completed: Boolean = false
 )
 
+data class Motto2027(
+    val badge: String = "2027 GOALS HUB",
+    val headline: String = "Your 2027 Plan & Scorecard",
+    val subtitle: String = "Import your personal 2027 JSON plan or add goals below."
+)
+
+data class Plan2027Payload(
+    val motto: Motto2027,
+    val rules: List<String>,
+    val scorecard: List<Scorecard2027Item>,
+    val resolutions: List<Resolution2027Item>
+)
+
 enum class DailyReminderService(
     val id: String,
     val displayTitle: String,
@@ -73,7 +86,8 @@ data class DailyReminderSettings(
 /**
  * Isolated SharedPreferences store for the 2027 Multi-Purpose Hub:
  * 1. Blind 2027 Investment Vault (unique daily amounts, strictly hidden total until Jan 1, 2028)
- * 2. 2027 Resolutions, 3 Personal Rules & 8-Item Scorecard
+ * 2. 2027 Resolutions, Rules & Scorecard — starts 100% empty on fresh installs (privacy-safe for shared APKs)
+ *    and supports 1-tap JSON import/export
  * 3. Unified Daily Normal Notification settings across LedgeKit services
  */
 object Hub2027Store {
@@ -82,6 +96,8 @@ object Hub2027Store {
     private const val KEY_TARGET_NAME = "vault_target_payee_name"
     private const val KEY_UNLOCK_MILLIS = "vault_unlock_millis"
     private const val KEY_DEPOSITS_JSON = "vault_deposits_json"
+    private const val KEY_MOTTO_JSON = "motto_2027_json"
+    private const val KEY_RULES_JSON = "rules_2027_json"
     private const val KEY_RESOLUTIONS_JSON = "resolutions_2027_json"
     private const val KEY_SCORECARD_JSON = "scorecard_2027_json"
     private const val KEY_REMINDER_SETTINGS_JSON = "daily_reminder_settings_json"
@@ -95,12 +111,6 @@ object Hub2027Store {
     private val DAY_KEY_FMT: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
     private val DISPLAY_DATE_FMT: DateTimeFormatter =
         DateTimeFormatter.ofPattern("MMM dd, yyyy", Locale.US)
-
-    val PERSONAL_RULES_2027: List<String> = listOf(
-        "Don't chase shortcuts. Whether it's losing 5 kg quickly, learning Java in a week, or growing a business overnight, choose consistency over urgency.",
-        "Don't start 10 things simultaneously. Finish the important things first.",
-        "Don't compare your timeline with someone else's. Your progress is your own."
-    )
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -277,111 +287,36 @@ object Hub2027Store {
     }
 
     // -------------------------------------------------------------------------
-    // 2. 2027 Resolutions & 8-Item Scorecard
+    // 2. 2027 Resolutions, Rules & Scorecard (Empty by default; JSON Import/Export)
     // -------------------------------------------------------------------------
 
-    fun defaultResolutions(): List<Resolution2027Item> = listOf(
-        Resolution2027Item(
-            id = "res_health",
-            number = 1,
-            title = "Make health your biggest non-negotiable",
-            category = "Health",
-            priorityBadge = "Priority #1",
-            goalSummary = "Become stronger, fitter and healthier by December 2027.",
-            actions = listOf(
-                ResolutionActionItem("h1", "Work towards your 82 kg target"),
-                ResolutionActionItem("h2", "Gym 5 days a week"),
-                ResolutionActionItem("h3", "Walk every day, even on rest days"),
-                ResolutionActionItem("h4", "Prioritise sleep and proper nutrition"),
-                ResolutionActionItem("h5", "Focus on strength, not just weight")
-            )
-        ),
-        Resolution2027Item(
-            id = "res_java",
-            number = 2,
-            title = "Transition from Automation Tester to Java Developer",
-            category = "Career",
-            goalSummary = "Make 2027 the year you move closer to the developer role you want.",
-            actions = listOf(
-                ResolutionActionItem("j1", "Master Java OOP"),
-                ResolutionActionItem("j2", "Learn Spring and Spring Boot properly"),
-                ResolutionActionItem("j3", "Build 2 real-world backend projects"),
-                ResolutionActionItem("j4", "Understand REST APIs, SQL, microservices and system design"),
-                ResolutionActionItem("j5", "Start applying for Java Developer opportunities")
-            )
-        ),
-        Resolution2027Item(
-            id = "res_kulfi",
-            number = 3,
-            title = "Turn Chennai Kulfi into a stronger business",
-            category = "Business",
-            goalSummary = "Make the business more organised, profitable and less dependent on daily involvement.",
-            actions = listOf(
-                ResolutionActionItem("k1", "Maintain daily sales and inventory records"),
-                ResolutionActionItem("k2", "Track actual profit, not just revenue"),
-                ResolutionActionItem("k3", "Improve marketing and Instagram presence"),
-                ResolutionActionItem("k4", "Build repeat customers"),
-                ResolutionActionItem("k5", "Explore expansion only when the numbers support it")
-            )
-        ),
-        Resolution2027Item(
-            id = "res_finance",
-            number = 4,
-            title = "Build financial stability",
-            category = "Finance",
-            goalSummary = "Make your money work towards your future, not just monthly expenses.",
-            actions = listOf(
-                ResolutionActionItem("f1", "Maintain a monthly budget"),
-                ResolutionActionItem("f2", "Build an emergency fund"),
-                ResolutionActionItem("f3", "Track every major expense"),
-                ResolutionActionItem("f4", "Avoid unnecessary loans and impulsive purchases"),
-                ResolutionActionItem("f5", "Invest consistently after establishing your safety net")
-            )
-        ),
-        Resolution2027Item(
-            id = "res_finish",
-            number = 5,
-            title = "Finish what you start",
-            category = "Personal projects",
-            goalSummary = "Fewer unfinished ideas, more completed products.",
-            actions = listOf(
-                ResolutionActionItem("p1", "Pick one major personal tech project"),
-                ResolutionActionItem("p2", "Finish it properly"),
-                ResolutionActionItem("p3", "Test it thoroughly"),
-                ResolutionActionItem("p4", "Publish it"),
-                ResolutionActionItem("p5", "Get real users and feedback")
-            )
-        ),
-        Resolution2027Item(
-            id = "res_life",
-            number = 6,
-            title = "Make time for life outside work",
-            category = "Life",
-            goalSummary = "Don't make your entire life about working towards the next milestone.",
-            actions = listOf(
-                ResolutionActionItem("l1", "Take at least 3 memorable trips"),
-                ResolutionActionItem("l2", "Spend quality time with family"),
-                ResolutionActionItem("l3", "Meet friends regularly"),
-                ResolutionActionItem("l4", "Try new experiences"),
-                ResolutionActionItem("l5", "Take occasional breaks without feeling guilty")
-            )
-        )
-    )
+    fun defaultResolutions(): List<Resolution2027Item> = emptyList()
 
-    fun defaultScorecard(): List<Scorecard2027Item> = listOf(
-        Scorecard2027Item("sc1", "Reach 82 kg with good strength", "Health"),
-        Scorecard2027Item("sc2", "Become job-ready in Java + Spring Boot", "Career"),
-        Scorecard2027Item("sc3", "Build and publish 2 backend projects", "Career"),
-        Scorecard2027Item("sc4", "Improve Chennai Kulfi profitability", "Business"),
-        Scorecard2027Item("sc5", "Build an emergency fund", "Finance"),
-        Scorecard2027Item("sc6", "Complete one major software product", "Personal projects"),
-        Scorecard2027Item("sc7", "Take 3 memorable trips", "Life"),
-        Scorecard2027Item("sc8", "Spend more quality time with family", "Relationships")
-    )
+    fun defaultScorecard(): List<Scorecard2027Item> = emptyList()
+
+    fun defaultRules(): List<String> = emptyList()
+
+    fun loadMotto(context: Context): Motto2027 {
+        val raw = prefs(context).getString(KEY_MOTTO_JSON, null) ?: return Motto2027()
+        return parseMottoJson(raw)
+    }
+
+    fun saveMotto(context: Context, motto: Motto2027) {
+        prefs(context).edit().putString(KEY_MOTTO_JSON, serializeMottoJson(motto)).apply()
+    }
+
+    fun loadPersonalRules(context: Context): List<String> {
+        val raw = prefs(context).getString(KEY_RULES_JSON, null) ?: return defaultRules()
+        return parseRulesJson(raw)
+    }
+
+    fun savePersonalRules(context: Context, rules: List<String>) {
+        prefs(context).edit().putString(KEY_RULES_JSON, serializeRulesJson(rules)).apply()
+    }
 
     fun loadResolutions(context: Context): List<Resolution2027Item> {
         val raw = prefs(context).getString(KEY_RESOLUTIONS_JSON, null) ?: return defaultResolutions()
-        return parseResolutionsJson(raw).ifEmpty { defaultResolutions() }
+        return parseResolutionsJson(raw)
     }
 
     fun saveResolutions(context: Context, list: List<Resolution2027Item>) {
@@ -410,7 +345,7 @@ object Hub2027Store {
 
     fun loadScorecard(context: Context): List<Scorecard2027Item> {
         val raw = prefs(context).getString(KEY_SCORECARD_JSON, null) ?: return defaultScorecard()
-        return parseScorecardJson(raw).ifEmpty { defaultScorecard() }
+        return parseScorecardJson(raw)
     }
 
     fun saveScorecard(context: Context, list: List<Scorecard2027Item>) {
@@ -443,12 +378,99 @@ object Hub2027Store {
         return next
     }
 
-    fun resetResolutionsAndScorecard(context: Context): Pair<List<Resolution2027Item>, List<Scorecard2027Item>> {
-        val freshRes = defaultResolutions()
-        val freshScore = defaultScorecard()
-        saveResolutions(context, freshRes)
-        saveScorecard(context, freshScore)
-        return freshRes to freshScore
+    fun resetCheckmarksOnly(context: Context): Pair<List<Resolution2027Item>, List<Scorecard2027Item>> {
+        val resetRes = loadResolutions(context).map { r ->
+            r.copy(actions = r.actions.map { it.copy(done = false) })
+        }
+        val resetScore = loadScorecard(context).map { it.copy(completed = false) }
+        saveResolutions(context, resetRes)
+        saveScorecard(context, resetScore)
+        return resetRes to resetScore
+    }
+
+    fun clearPlan(context: Context) {
+        saveMotto(context, Motto2027())
+        savePersonalRules(context, emptyList())
+        saveResolutions(context, emptyList())
+        saveScorecard(context, emptyList())
+    }
+
+    fun parsePlanJson(rawJson: String): Result<Plan2027Payload> = runCatching {
+        val root = JSONObject(rawJson.trim())
+        val mottoObj = root.optJSONObject("motto")
+        val motto = if (mottoObj != null) {
+            Motto2027(
+                badge = mottoObj.optString("badge", "2027 GOALS HUB").ifBlank { "2027 GOALS HUB" },
+                headline = mottoObj.optString("headline", "Your 2027 Plan").ifBlank { "Your 2027 Plan" },
+                subtitle = mottoObj.optString("subtitle", "")
+            )
+        } else {
+            Motto2027()
+        }
+
+        val rulesArr = root.optJSONArray("rules") ?: JSONArray()
+        val rules = buildList<String> {
+            for (i in 0 until rulesArr.length()) {
+                val txt = rulesArr.optString(i, "").trim()
+                if (txt.isNotEmpty()) add(txt)
+            }
+        }
+
+        val scoreArr = root.optJSONArray("scorecard") ?: JSONArray()
+        val scorecard = parseScorecardJson(scoreArr.toString())
+
+        val resArr = root.optJSONArray("resolutions") ?: JSONArray()
+        val resolutions = parseResolutionsJson(resArr.toString())
+
+        if (scorecard.isEmpty() && resolutions.isEmpty() && rules.isEmpty()) {
+            throw IllegalArgumentException("JSON has no scorecard, resolutions, or rules.")
+        }
+
+        Plan2027Payload(
+            motto = motto,
+            rules = rules,
+            scorecard = scorecard,
+            resolutions = resolutions
+        )
+    }
+
+    fun importPlanJson(context: Context, rawJson: String): Pair<Boolean, String> {
+        val parsed = parsePlanJson(rawJson)
+        return parsed.fold(
+            onSuccess = { payload ->
+                saveMotto(context, payload.motto)
+                savePersonalRules(context, payload.rules)
+                saveScorecard(context, payload.scorecard)
+                saveResolutions(context, payload.resolutions)
+                val summary = "Imported ${payload.resolutions.size} resolutions & ${payload.scorecard.size} goals."
+                true to summary
+            },
+            onFailure = { err ->
+                false to "Invalid 2027 JSON: ${err.message ?: "check format"}"
+            }
+        )
+    }
+
+    fun exportPlanJson(context: Context): String {
+        val payload = Plan2027Payload(
+            motto = loadMotto(context),
+            rules = loadPersonalRules(context),
+            scorecard = loadScorecard(context),
+            resolutions = loadResolutions(context)
+        )
+        return serializePlanJson(payload)
+    }
+
+    fun serializePlanJson(payload: Plan2027Payload): String {
+        val root = JSONObject().apply {
+            put("schemaVersion", 1)
+            put("year", TARGET_YEAR)
+            put("motto", JSONObject(serializeMottoJson(payload.motto)))
+            put("rules", JSONArray(serializeRulesJson(payload.rules)))
+            put("scorecard", JSONArray(serializeScorecardJson(payload.scorecard)))
+            put("resolutions", JSONArray(serializeResolutionsJson(payload.resolutions)))
+        }
+        return root.toString(2)
     }
 
     // -------------------------------------------------------------------------
@@ -480,6 +502,40 @@ object Hub2027Store {
     // -------------------------------------------------------------------------
     // JSON Serialization Helpers
     // -------------------------------------------------------------------------
+
+    private fun serializeMottoJson(m: Motto2027): String =
+        JSONObject().apply {
+            put("badge", m.badge)
+            put("headline", m.headline)
+            put("subtitle", m.subtitle)
+        }.toString()
+
+    private fun parseMottoJson(raw: String): Motto2027 =
+        runCatching {
+            val o = JSONObject(raw)
+            Motto2027(
+                badge = o.optString("badge", "2027 GOALS HUB"),
+                headline = o.optString("headline", "Your 2027 Plan & Scorecard"),
+                subtitle = o.optString("subtitle", "Import your personal 2027 JSON plan or add goals below.")
+            )
+        }.getOrDefault(Motto2027())
+
+    private fun serializeRulesJson(rules: List<String>): String {
+        val arr = JSONArray()
+        rules.forEach { arr.put(it) }
+        return arr.toString()
+    }
+
+    private fun parseRulesJson(raw: String): List<String> =
+        runCatching {
+            val arr = JSONArray(raw)
+            buildList<String> {
+                for (i in 0 until arr.length()) {
+                    val txt = arr.optString(i, "").trim()
+                    if (txt.isNotEmpty()) add(txt)
+                }
+            }
+        }.getOrDefault(emptyList())
 
     internal fun serializeDepositsJson(list: List<VaultDepositRecord>): String {
         val arr = JSONArray()
@@ -545,24 +601,29 @@ object Hub2027Store {
             buildList<Resolution2027Item> {
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
+                    val title = o.optString("title", "").trim()
+                    if (title.isEmpty()) continue
                     val actArr = o.optJSONArray("actions") ?: JSONArray()
                     val actions = buildList<ResolutionActionItem> {
                         for (j in 0 until actArr.length()) {
                             val ao = actArr.optJSONObject(j) ?: continue
-                            add(
-                                ResolutionActionItem(
-                                    id = ao.optString("id", "a_$j"),
-                                    text = ao.optString("text", ""),
-                                    done = ao.optBoolean("done", false)
+                            val text = ao.optString("text", "").trim()
+                            if (text.isNotEmpty()) {
+                                add(
+                                    ResolutionActionItem(
+                                        id = ao.optString("id", "a_${i}_$j"),
+                                        text = text,
+                                        done = ao.optBoolean("done", false)
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                     add(
                         Resolution2027Item(
                             id = o.optString("id", "res_$i"),
                             number = o.optInt("number", i + 1),
-                            title = o.optString("title", ""),
+                            title = title,
                             category = o.optString("category", "General"),
                             priorityBadge = o.optString("priorityBadge", ""),
                             goalSummary = o.optString("goalSummary", ""),

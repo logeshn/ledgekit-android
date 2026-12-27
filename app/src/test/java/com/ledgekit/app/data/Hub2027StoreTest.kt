@@ -62,7 +62,7 @@ class Hub2027StoreTest {
 
     @Test
     fun buildUpiPaymentUri_andResponseSuccessParser_workCorrectly() {
-        val uri = Hub2027Store.buildUpiPaymentUri("logu.vault@okicici", "2027 Vault", 75, "Day 13")
+        val uri = Hub2027Store.buildUpiPaymentUri("user.vault@okicici", "2027 Vault", 75, "Day 13")
         assertTrue(uri.startsWith("upi://pay?pa="))
         assertTrue(uri.contains("am=75.00"))
         assertTrue(uri.contains("cu=INR"))
@@ -74,12 +74,39 @@ class Hub2027StoreTest {
     }
 
     @Test
-    fun defaultResolutionsAndScorecard_containAllPlanned2027Items() {
-        val resolutions = Hub2027Store.defaultResolutions()
-        val scorecard = Hub2027Store.defaultScorecard()
-        assertEquals(6, resolutions.size)
-        assertEquals("Priority #1", resolutions.first().priorityBadge)
-        assertEquals(8, scorecard.size)
-        assertEquals(3, Hub2027Store.PERSONAL_RULES_2027.size)
+    fun freshInstallDefaults_areEmptyForPrivacy() {
+        assertTrue(Hub2027Store.defaultResolutions().isEmpty())
+        assertTrue(Hub2027Store.defaultScorecard().isEmpty())
+        assertTrue(Hub2027Store.defaultRules().isEmpty())
+    }
+
+    @Test
+    fun parseAndSerializePlanJson_roundTripsCleanly() {
+        val sample = Plan2027Payload(
+            motto = Motto2027("2027: EXECUTE", "Finish what you start", "Consistency over urgency"),
+            rules = listOf("Rule 1", "Rule 2"),
+            scorecard = listOf(Scorecard2027Item("sc1", "Goal A", "Health", false)),
+            resolutions = listOf(
+                Resolution2027Item(
+                    id = "r1",
+                    number = 1,
+                    title = "Stay fit",
+                    category = "Health",
+                    priorityBadge = "Priority #1",
+                    goalSummary = "Stronger by Dec 2027",
+                    actions = listOf(ResolutionActionItem("a1", "Walk daily", false))
+                )
+            )
+        )
+        val raw = Hub2027Store.serializePlanJson(sample)
+        val parsed = Hub2027Store.parsePlanJson(raw).getOrThrow()
+        assertEquals("2027: EXECUTE", parsed.motto.badge)
+        assertEquals(2, parsed.rules.size)
+        assertEquals(1, parsed.scorecard.size)
+        assertEquals(1, parsed.resolutions.size)
+        assertEquals("Walk daily", parsed.resolutions.first().actions.first().text)
+
+        assertTrue(Hub2027Store.parsePlanJson("{}").isFailure)
+        assertTrue(Hub2027Store.parsePlanJson("not json").isFailure)
     }
 }

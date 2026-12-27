@@ -89,9 +89,49 @@ fun Hub2027Screen(
     var targetPayeeName by remember { mutableStateOf(Hub2027Store.getTargetPayeeName(ctx)) }
     val unlockMillis = remember { Hub2027Store.getUnlockDateMillis(ctx) }
 
+    var motto by remember { mutableStateOf(Hub2027Store.loadMotto(ctx)) }
+    var personalRules by remember { mutableStateOf(Hub2027Store.loadPersonalRules(ctx)) }
     var resolutions by remember { mutableStateOf(Hub2027Store.loadResolutions(ctx)) }
     var scorecard by remember { mutableStateOf(Hub2027Store.loadScorecard(ctx)) }
     var reminderSettings by remember { mutableStateOf(Hub2027Store.loadReminderSettings(ctx)) }
+
+    val refreshPlanState: () -> Unit = {
+        motto = Hub2027Store.loadMotto(ctx)
+        personalRules = Hub2027Store.loadPersonalRules(ctx)
+        resolutions = Hub2027Store.loadResolutions(ctx)
+        scorecard = Hub2027Store.loadScorecard(ctx)
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val raw = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()
+            if (raw.isNullOrBlank()) {
+                Toast.makeText(ctx, "Could not read selected JSON file", Toast.LENGTH_LONG).show()
+            } else {
+                val (ok, msg) = Hub2027Store.importPlanJson(ctx, raw)
+                if (ok) refreshPlanState()
+                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val exported = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                    it.write(Hub2027Store.exportPlanJson(ctx))
+                }
+            }
+            val msg = if (exported.isSuccess) "Exported 2027 plan JSON" else "Export failed"
+            Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     var amountInput by remember { mutableStateOf("") }
     var showUpiSetupDialog by remember { mutableStateOf(false) }
@@ -210,8 +250,21 @@ fun Hub2027Screen(
                 1 -> {
                     item {
                         Hub2027ResolutionsSection(
+                            motto = motto,
+                            personalRules = personalRules,
                             resolutions = resolutions,
                             scorecard = scorecard,
+                            onImportJsonFile = {
+                                importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                            },
+                            onImportPastedJson = { raw ->
+                                val (ok, msg) = Hub2027Store.importPlanJson(ctx, raw)
+                                if (ok) refreshPlanState()
+                                Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                            },
+                            onExportJsonFile = {
+                                exportJsonLauncher.launch("my_2027_resolutions.json")
+                            },
                             onToggleScorecard = { id ->
                                 scorecard = Hub2027Store.toggleScorecardItem(ctx, id)
                             },
@@ -222,11 +275,16 @@ fun Hub2027Screen(
                                 scorecard = Hub2027Store.addCustomScorecardGoal(ctx, title, category)
                                 Toast.makeText(ctx, "Added to 2027 Scorecard", Toast.LENGTH_SHORT).show()
                             },
-                            onResetTracker = {
-                                val (r, s) = Hub2027Store.resetResolutionsAndScorecard(ctx)
+                            onResetCheckmarks = {
+                                val (r, sc) = Hub2027Store.resetCheckmarksOnly(ctx)
                                 resolutions = r
-                                scorecard = s
-                                Toast.makeText(ctx, "2027 tracker reset", Toast.LENGTH_SHORT).show()
+                                scorecard = sc
+                                Toast.makeText(ctx, "Checkmarks reset to 0", Toast.LENGTH_SHORT).show()
+                            },
+                            onClearPlan = {
+                                Hub2027Store.clearPlan(ctx)
+                                refreshPlanState()
+                                Toast.makeText(ctx, "2027 plan cleared", Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
