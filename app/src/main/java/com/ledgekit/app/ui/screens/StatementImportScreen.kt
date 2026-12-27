@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -161,6 +162,22 @@ fun StatementImportScreen(
     var selectedDiscardedFingerprints by remember { mutableStateOf<Set<String>>(emptySet()) }
     val snackbarHostState = remember { SnackbarHostState() }
 
+    LaunchedEffect(context, discardedEntries) {
+        val discardedFps = discardedEntries.mapTo(HashSet()) { it.fingerprint }
+        if (discardedFps.isNotEmpty()) {
+            val queued = UpiNotificationCaptureStore.queueFlow(context).value
+            if (queued.isNotEmpty()) {
+                val staleIds = UpiNotificationCaptureStore.toParsedStatementEntries(queued)
+                    .filter { ExtractDiscardedStore.fingerprintFor(it) in discardedFps }
+                    .mapTo(HashSet()) { it.id.removePrefix("live_") }
+                if (staleIds.isNotEmpty()) {
+                    UpiNotificationCaptureStore.removeByIds(context, staleIds)
+                    loadedLiveIds = loadedLiveIds - staleIds
+                }
+            }
+        }
+    }
+
     val walletMap = remember(wallets) { wallets.associateBy { it.id } }
     val categoryMap = remember(categories) { categories.associateBy { it.id } }
     val existingTagNames = remember(existingTransactions) { TransactionTagEngine.allTags(existingTransactions).map { it.first } }
@@ -225,7 +242,13 @@ fun StatementImportScreen(
         val targetIds = targets.mapTo(HashSet()) { it.entry.id }
         discardedEntries = ExtractDiscardedStore.discardItems(context, snapshots)
         items = items.filterNot { it.entry.id in targetIds }
-        val liveToRemove = targetIds.intersect(loadedLiveIds)
+        if (items.isEmpty()) {
+            loadedFileName = null
+        }
+        val rawLiveTargets = targets.mapNotNullTo(HashSet()) { item ->
+            item.entry.id.takeIf { it.startsWith("live_") }?.removePrefix("live_")
+        }
+        val liveToRemove = rawLiveTargets.intersect(loadedLiveIds).ifEmpty { rawLiveTargets }
         if (liveToRemove.isNotEmpty()) {
             UpiNotificationCaptureStore.removeByIds(context, liveToRemove)
             loadedLiveIds = loadedLiveIds - liveToRemove
@@ -330,7 +353,15 @@ fun StatementImportScreen(
         scope.launch {
             isParsing = true
             val discardedFps = ExtractDiscardedStore.loadFingerprints(context)
-            val activeEntries = ExtractDiscardedStore.filterOutDiscarded(entries, discardedFps)
+            val (discardedLiveEntries, activeEntries) = entries.partition {
+                ExtractDiscardedStore.fingerprintFor(it) in discardedFps
+            }
+            val discardedRawIds = discardedLiveEntries.mapNotNullTo(HashSet()) { entry ->
+                entry.id.takeIf { it.startsWith("live_") }?.removePrefix("live_")
+            }
+            if (discardedRawIds.isNotEmpty()) {
+                UpiNotificationCaptureStore.removeByIds(context, discardedRawIds)
+            }
             val reconciled = withContext(Dispatchers.Default) {
                 StatementImportReconciler.reconcile(
                     entries = activeEntries,
@@ -342,12 +373,12 @@ fun StatementImportScreen(
                 )
             }
             sourceLabel = "Live UPI / Bank Capture"
-            loadedFileName = "${entries.size} captured notification(s)"
+            loadedFileName = if (activeEntries.isEmpty()) null else "${activeEntries.size} captured notification(s)"
             warnings = emptyList()
             items = reconciled
             isSmsMode = false
             selectedSourceApp = null
-            loadedLiveIds = ids
+            loadedLiveIds = ids - discardedRawIds
             activeFilter = StatementFilter.ALL
             ignoreIncome = false
             ignoreExpense = false
@@ -1277,9 +1308,10 @@ fun StatementImportScreen(
                             row
                         }
                     }
-                    if (current.entry.id in loadedLiveIds) {
-                        UpiNotificationCaptureStore.removeByIds(context, setOf(current.entry.id))
-                        loadedLiveIds = loadedLiveIds - current.entry.id
+                    val rawLiveId = current.entry.id.removePrefix("live_")
+                    if (rawLiveId in loadedLiveIds) {
+                        UpiNotificationCaptureStore.removeByIds(context, setOf(rawLiveId))
+                        loadedLiveIds = loadedLiveIds - rawLiveId
                     }
                     reviewingMatchItem = null
                     Toast.makeText(context, "Merged into ${matchedTx.title}", Toast.LENGTH_SHORT).show()
@@ -1302,9 +1334,10 @@ fun StatementImportScreen(
                 },
                 onIgnoreNew = {
                     items = items.filterNot { it.entry.id == current.entry.id }
-                    if (current.entry.id in loadedLiveIds) {
-                        UpiNotificationCaptureStore.removeByIds(context, setOf(current.entry.id))
-                        loadedLiveIds = loadedLiveIds - current.entry.id
+                    val rawLiveId = current.entry.id.removePrefix("live_")
+                    if (rawLiveId in loadedLiveIds) {
+                        UpiNotificationCaptureStore.removeByIds(context, setOf(rawLiveId))
+                        loadedLiveIds = loadedLiveIds - rawLiveId
                     }
                     reviewingMatchItem = null
                     Toast.makeText(context, "Ignored incoming transaction", Toast.LENGTH_SHORT).show()
