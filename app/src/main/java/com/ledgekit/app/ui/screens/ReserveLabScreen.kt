@@ -49,6 +49,7 @@ import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.LapRouteTag
 import com.ledgekit.app.data.LapTerrainTag
+import com.ledgekit.app.data.MileageRidingInsights
 import com.ledgekit.app.data.ReserveBaselineMode
 import com.ledgekit.app.data.ReserveLabBreakdownItem
 import com.ledgekit.app.data.ReserveLabEvent
@@ -726,6 +727,8 @@ internal fun ReserveLabTabContent(
     // 0 = Log (first & default), 1 = Overview (second), 2 = Analytics (third)
     var subTab by remember { mutableIntStateOf(0) }
     var selectedLapForMath by remember { mutableStateOf<ReserveLabLap?>(null) }
+    val ridingReport = remember(summary) { MileageRidingInsights.compute(summary) }
+    val lapsByEndEventId = remember(summary.lapsChrono) { summary.lapsChrono.associateBy { it.endEventId } }
     val dateFmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
 
     LazyColumn(
@@ -1286,10 +1289,29 @@ internal fun ReserveLabTabContent(
                         }
                     }
                 }
+
+                // Day-by-Day Mileage & Riding Table
+                item(key = "overview_riding_day_table") {
+                    DayByDayRidingTableCard(
+                        pal = pal,
+                        report = ridingReport,
+                        currencySymbol = currencySymbol,
+                        onOpenLapMath = { endEventId ->
+                            lapsByEndEventId[endEventId]?.let { selectedLapForMath = it }
+                        }
+                    )
+                }
             }
 
             else -> {
                 // ==================== ANALYTICS (THIRD) ====================
+                item(key = "analytics_riding_style_dna") {
+                    RidingStyleDnaCard(
+                        pal = pal,
+                        report = ridingReport,
+                        currencySymbol = currencySymbol
+                    )
+                }
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1355,6 +1377,35 @@ internal fun ReserveLabTabContent(
                             )
                         }
                     }
+                }
+
+                // Day-by-Day Mileage & Riding Table
+                item(key = "analytics_riding_day_table") {
+                    DayByDayRidingTableCard(
+                        pal = pal,
+                        report = ridingReport,
+                        currencySymbol = currencySymbol,
+                        onOpenLapMath = { endEventId ->
+                            lapsByEndEventId[endEventId]?.let { selectedLapForMath = it }
+                        }
+                    )
+                }
+
+                // Riding Pattern Breakdown (Weekday vs Weekend, Fill Size, Monthly Projection)
+                item(key = "analytics_riding_patterns") {
+                    RidingPatternBreakdownCard(
+                        pal = pal,
+                        report = ridingReport,
+                        currencySymbol = currencySymbol
+                    )
+                }
+
+                // Riding Insights Coaching Tips
+                item(key = "analytics_riding_tips") {
+                    RidingCoachingInsightsCard(
+                        pal = pal,
+                        report = ridingReport
+                    )
                 }
 
                 // Condition Breakdowns (compact until 2+ conditions are logged)
