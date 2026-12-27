@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <!-- LedgeKit monochrome notification status-bar logo (derived from ic_launcher_monochrome) -->
+    <group
+        android:translateX="-26"
+        android:translateY="-25">
+        <!-- L-bracket holder -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M31,32 C31,29.8 32.8,28 35,28 L41,28 C43.2,28 45,29.8 45,32 L45,66 L73,66 C75.2,66 77,67.8 77,70 L77,74 C77,76.2 75.2,78 73,78 L37,78 C33.7,78 31,75.3 31,72 Z" />
+        <!-- Tilted ledger receipt card inside the L-bracket -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.72"
+            android:pathData="M50,31 L73,36 C75.1,36.5 76.4,38.6 75.9,40.7 L71.2,61.8 C70.8,63.4 69.3,64.5 67.6,64.5 L49.5,64.5 C47.6,64.5 46.2,62.8 46.6,60.9 L49.5,33.5 C49.7,32 50,31 50,31 Z" />
+    </group>
+</vector>

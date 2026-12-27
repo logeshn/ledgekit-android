@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.ledgekit.app.MainActivity
+import com.ledgekit.app.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -226,7 +227,8 @@ object DailyReminderNotificationManager {
 
         val finalTitle = if (isTest) "$title (Test)" else title
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_ledgekit)
+            .setColor(0xFF2563EB.toInt())
             .setContentTitle(finalTitle)
             .setContentText(body)
             .setPriority(priority)

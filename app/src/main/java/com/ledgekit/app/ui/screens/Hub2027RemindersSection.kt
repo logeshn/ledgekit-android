@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,7 +36,12 @@ import com.ledgekit.app.data.DailyReminderNotificationManager
 import com.ledgekit.app.data.DailyReminderService
 import com.ledgekit.app.data.DailyReminderSettings
 import com.ledgekit.app.data.Hub2027Store
+import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.LedgeKitNestedTile
+import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitRadius
+import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 private val VAULT_HOURS = listOf(9, 18, 20, 21)
@@ -74,12 +82,15 @@ internal fun Hub2027RemindersSection(
         }
     }
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfacePrimary,
-        border = BorderStroke(1.dp, cs.borderPrimary),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    val switchColors = SwitchDefaults.colors(
+        checkedThumbColor = CoreColors.Grayscale00,
+        checkedTrackColor = cs.actionPrimary,
+        uncheckedThumbColor = CoreColors.Grayscale00,
+        uncheckedTrackColor = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale300,
+        uncheckedBorderColor = Color.Transparent
+    )
+
+    LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -145,7 +156,8 @@ internal fun Hub2027RemindersSection(
                         )
                         Switch(
                             checked = settings.vaultUrgentEnabled,
-                            onCheckedChange = { onUpdateSettings(settings.copy(vaultUrgentEnabled = it)) }
+                            onCheckedChange = { onUpdateSettings(settings.copy(vaultUrgentEnabled = it)) },
+                            colors = switchColors
                         )
                     }
                 }
@@ -178,7 +190,12 @@ internal fun Hub2027RemindersSection(
                             checked = settings.expenseSkipIfLoggedToday,
                             onCheckedChange = {
                                 onUpdateSettings(settings.copy(expenseSkipIfLoggedToday = it))
-                            }
+                            },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = cs.actionPrimary,
+                                uncheckedColor = cs.borderPrimary,
+                                checkmarkColor = CoreColors.Grayscale00
+                            )
                         )
                         Text(
                             text = "Skip automatically if expenses already logged today",
@@ -232,9 +249,9 @@ private fun ReminderServiceCard(
     extraContent: (@Composable () -> Unit)? = null
 ) {
     val cs = LedgeKitDesign.colors
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = cs.surfaceSecondary,
+    LedgeKitNestedTile(
+        parentRadius = LedgeKitRadius.R16,
+        parentGap = LedgeKitSpacing.S75,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -261,7 +278,14 @@ private fun ReminderServiceCard(
                 }
                 Switch(
                     checked = enabled,
-                    onCheckedChange = onToggleEnabled
+                    onCheckedChange = onToggleEnabled,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = CoreColors.Grayscale00,
+                        checkedTrackColor = cs.actionPrimary,
+                        uncheckedThumbColor = CoreColors.Grayscale00,
+                        uncheckedTrackColor = if (cs.isDark) cs.surfacePrimary else CoreColors.Grayscale300,
+                        uncheckedBorderColor = Color.Transparent
+                    )
                 )
             }
 
@@ -272,11 +296,11 @@ private fun ReminderServiceCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(LedgeKitRadius.R8),
                         color = cs.surfacePrimary,
                         border = BorderStroke(1.dp, cs.borderPrimary),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(LedgeKitRadius.R8))
                             .clickable(onClick = onCycleTime)
                     ) {
                         Text(
@@ -287,10 +311,11 @@ private fun ReminderServiceCard(
                         )
                     }
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(LedgeKitRadius.R8),
                         color = cs.surfacePrimarySubtle,
+                        border = BorderStroke(1.dp, cs.borderPrimary),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(LedgeKitRadius.R8))
                             .clickable(onClick = onTest)
                     ) {
                         Text(

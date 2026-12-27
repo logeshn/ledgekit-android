@@ -35,15 +35,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,8 +61,21 @@ import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.DailyReminderNotificationManager
 import com.ledgekit.app.data.Hub2027Store
 import com.ledgekit.app.data.VaultDepositRecord
+import com.ledgekit.app.ui.components.LedgeKitButton
+import com.ledgekit.app.ui.components.LedgeKitButtonShape
+import com.ledgekit.app.ui.components.LedgeKitButtonSize
+import com.ledgekit.app.ui.components.LedgeKitButtonType
+import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
+import com.ledgekit.app.ui.components.LedgeKitNestedTile
+import com.ledgekit.app.ui.components.LedgeKitProgressBar
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
+import com.ledgekit.app.ui.components.ledgeKitTextButtonColors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitRadius
+import com.ledgekit.app.ui.theme.LedgeKitSpacing
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.time.LocalDate
 import java.time.YearMonth
@@ -162,7 +171,7 @@ fun Hub2027Screen(
         } else if (pendingAmt != null) {
             Toast.makeText(
                 ctx,
-                "Finished in your UPI app? Tap \"I Completed the Transfer\" to seal today.",
+                "Finished in your UPI app? Tap \"Seal Today\" to record it.",
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -388,6 +397,7 @@ private fun Hub2027TopBar(
         Surface(
             shape = CircleShape,
             color = if (hasUpiConfigured) cs.surfacePrimarySubtle else cs.surfaceWarningSubtle,
+            border = BorderStroke(1.dp, if (hasUpiConfigured) cs.borderPrimary else cs.textWarning.copy(alpha = 0.35f)),
             modifier = Modifier
                 .padding(end = 8.dp)
                 .clip(CircleShape)
@@ -411,8 +421,9 @@ private fun Hub2027TabRow(
     val cs = LedgeKitDesign.colors
     val tabs = listOf("Blind Vault", "2027 Goals", "Reminders")
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(LedgeKitRadius.R16),
         color = cs.surfaceSecondary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -426,12 +437,12 @@ private fun Hub2027TabRow(
             tabs.forEachIndexed { idx, label ->
                 val active = selectedTab == idx
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(LedgeKitRadius.R12),
                     color = if (active) cs.surfacePrimary else cs.surfaceSecondary,
                     border = if (active) BorderStroke(1.dp, cs.borderPrimary) else null,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(LedgeKitRadius.R12))
                         .clickable { onSelectTab(idx) }
                 ) {
                     Box(
@@ -472,7 +483,7 @@ private fun BlindVaultHeroCard(
     )
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(LedgeKitRadius.R16),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -589,14 +600,11 @@ private fun BlindVaultHeroCard(
                 )
             }
 
-            LinearProgressIndicator(
-                progress = { progress.coerceAtLeast(0.02f) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(CircleShape),
+            LedgeKitProgressBar(
+                progress = progress.coerceAtLeast(0.02f),
                 color = CoreColors.Green300,
-                trackColor = CoreColors.Grayscale00.copy(alpha = 0.2f)
+                trackColor = CoreColors.Grayscale00.copy(alpha = 0.2f),
+                height = 6.dp
             )
         }
     }
@@ -610,7 +618,7 @@ private fun VaultHeroMiniStat(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(LedgeKitRadius.R12),
         color = CoreColors.Grayscale00.copy(alpha = 0.14f),
         border = BorderStroke(1.dp, CoreColors.Grayscale00.copy(alpha = 0.16f)),
         modifier = modifier
@@ -660,12 +668,7 @@ private fun VaultDailyDepositCard(
         }
     }
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfacePrimary,
-        border = BorderStroke(1.dp, cs.borderPrimary),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -702,9 +705,9 @@ private fun VaultDailyDepositCard(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = cs.surfaceSecondary,
+            LedgeKitNestedTile(
+                parentRadius = LedgeKitRadius.R16,
+                parentGap = LedgeKitSpacing.S75,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -729,11 +732,14 @@ private fun VaultDailyDepositCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    TextButton(onClick = onOpenUpiSetup) {
+                    TextButton(
+                        onClick = onOpenUpiSetup,
+                        shape = LedgeKitButtonShape,
+                        colors = ledgeKitTextButtonColors()
+                    ) {
                         Text(
                             text = if (targetUpiId.isBlank()) "Set UPI" else "Change",
-                            style = LedgeKitTextStyles.ButtonXsm,
-                            color = cs.actionPrimary
+                            style = LedgeKitTextStyles.ButtonXsm
                         )
                     }
                 }
@@ -743,6 +749,7 @@ private fun VaultDailyDepositCard(
                 value = amountInput,
                 onValueChange = onAmountChange,
                 enabled = !depositedToday,
+                isError = duplicateRecord != null,
                 label = {
                     Text(
                         text = "Today's unique amount (₹)",
@@ -766,17 +773,14 @@ private fun VaultDailyDepositCard(
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                shape = RoundedCornerShape(14.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = if (duplicateRecord != null) cs.borderError else cs.actionPrimary,
-                    unfocusedBorderColor = if (duplicateRecord != null) cs.borderError else cs.borderPrimary
-                ),
+                shape = LedgeKitInputShape,
+                colors = ledgeKitOutlinedTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
             if (duplicateRecord != null && parsedAmount != null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(LedgeKitRadius.R12),
                     color = cs.surfaceErrorSubtle,
                     border = BorderStroke(1.dp, cs.borderError.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
@@ -830,7 +834,7 @@ private fun VaultDailyDepositCard(
                 }
             } else if (!depositedToday && parsedAmount != null && parsedAmount > 0) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(LedgeKitRadius.R12),
                     color = cs.surfaceSuccessSubtle,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -855,25 +859,19 @@ private fun VaultDailyDepositCard(
             }
 
             val canPay = !depositedToday && parsedAmount != null && parsedAmount > 0 && duplicateRecord == null
-            Button(
+            LedgeKitButton(
+                text = when {
+                    depositedToday -> "Today's deposit is sealed ✓"
+                    duplicateRecord != null -> "Amount already used — try another"
+                    canPay -> "Pay ₹$parsedAmount via UPI →"
+                    else -> "Enter a unique amount to pay via UPI"
+                },
                 onClick = { if (parsedAmount != null) onStartUpiTransfer(parsedAmount) },
                 enabled = canPay,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = cs.actionPrimary),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Text(
-                    text = when {
-                        depositedToday -> "Today's deposit is sealed ✓"
-                        duplicateRecord != null -> "Amount already used — try another"
-                        canPay -> "Pay ₹$parsedAmount via UPI →"
-                        else -> "Enter a unique amount to pay via UPI"
-                    },
-                    style = LedgeKitTextStyles.ButtonSm
-                )
-            }
+                type = LedgeKitButtonType.Primary,
+                size = LedgeKitButtonSize.Md,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -896,12 +894,7 @@ private fun BlindConsistencyCalendarCard(
         "${ym.month.getDisplayName(TextStyle.FULL, Locale.US)} ${ym.year} Consistency"
     }
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfacePrimary,
-        border = BorderStroke(1.dp, cs.borderPrimary),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -960,7 +953,7 @@ private fun BlindConsistencyCalendarCard(
                                 val isDone = Hub2027Store.todayKey(cellDate) in doneKeys
                                 val isToday = cellDate == today
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(LedgeKitRadius.R8),
                                     color = when {
                                         isDone -> cs.surfaceSuccessSubtle
                                         isToday -> cs.surfacePrimarySubtle
@@ -1004,17 +997,11 @@ private fun TargetUpiSetupDialog(
     var vpa by remember { mutableStateOf(initialUpiId) }
     var name by remember { mutableStateOf(initialPayeeName) }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Target Investment UPI ID",
-                style = LedgeKitTextStyles.Title3,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
+        title = { Text("Target Investment UPI ID") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Stored locally on your phone for 1-tap daily self-transfer.",
                     style = LedgeKitTextStyles.Caption5
@@ -1025,6 +1012,8 @@ private fun TargetUpiSetupDialog(
                     label = { Text("Target UPI ID (VPA)") },
                     placeholder = { Text("yourname@okicici") },
                     singleLine = true,
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -1032,22 +1021,28 @@ private fun TargetUpiSetupDialog(
                     onValueChange = { name = it },
                     label = { Text("Account / Payee Label") },
                     singleLine = true,
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            Button(
+            LedgeKitButton(
+                text = "Save UPI ID",
                 onClick = { onSave(vpa, name) },
-                enabled = vpa.trim().contains("@")
-            ) {
-                Text("Save UPI ID")
-            }
+                enabled = vpa.trim().contains("@"),
+                type = LedgeKitButtonType.Primary,
+                size = LedgeKitButtonSize.Sm
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
+            LedgeKitButton(
+                text = "Cancel",
+                onClick = onDismiss,
+                type = LedgeKitButtonType.Tertiary,
+                size = LedgeKitButtonSize.Sm
+            )
         }
     )
 }
@@ -1060,50 +1055,44 @@ private fun UpiTransferConfirmDialog(
     onConfirmSealed: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val cs = LedgeKitDesign.colors
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Confirm ₹$amountInr Transfer",
-                style = LedgeKitTextStyles.Title3,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
+        title = { Text("Confirm ₹$amountInr Transfer") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Once your self-transfer of ₹$amountInr to $targetUpiId succeeds in GPay / PhonePe / Paytm, tap below to seal today in your 2027 Vault.",
-                    style = LedgeKitTextStyles.Caption5,
-                    color = cs.textSecondary
+                    text = "Once your self-transfer of ₹$amountInr to $targetUpiId succeeds in GPay / PhonePe / Paytm, tap Seal Today to lock it into your 2027 Vault.",
+                    style = LedgeKitTextStyles.Caption5
                 )
-                OutlinedButton(
+                LedgeKitButton(
+                    text = "Copy $targetUpiId",
                     onClick = onCopyUpi,
-                    shape = RoundedCornerShape(12.dp),
+                    type = LedgeKitButtonType.Secondary,
+                    size = LedgeKitButtonSize.Sm,
+                    leadingIcon = Icons.Default.ContentCopy,
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ContentCopy,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("Copy $targetUpiId")
-                }
+                )
             }
         },
         confirmButton = {
             Button(
                 onClick = onConfirmSealed,
-                colors = ButtonDefaults.buttonColors(containerColor = CoreColors.Green700)
+                shape = LedgeKitButtonShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CoreColors.Green700,
+                    contentColor = CoreColors.Grayscale00
+                )
             ) {
-                Text("I Completed the Transfer — Seal Day")
+                Text("Seal Today", style = LedgeKitTextStyles.ButtonSm)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Not Yet")
-            }
+            LedgeKitButton(
+                text = "Not Yet",
+                onClick = onDismiss,
+                type = LedgeKitButtonType.Tertiary,
+                size = LedgeKitButtonSize.Sm
+            )
         }
     )
 }

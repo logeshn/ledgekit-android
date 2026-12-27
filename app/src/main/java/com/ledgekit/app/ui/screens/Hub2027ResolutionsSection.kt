@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,16 +20,10 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,8 +39,17 @@ import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.Motto2027
 import com.ledgekit.app.data.Resolution2027Item
 import com.ledgekit.app.data.Scorecard2027Item
+import com.ledgekit.app.ui.components.LedgeKitButton
+import com.ledgekit.app.ui.components.LedgeKitButtonSize
+import com.ledgekit.app.ui.components.LedgeKitButtonType
+import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.LedgeKitInputShape
+import com.ledgekit.app.ui.components.LedgeKitModalDialog
+import com.ledgekit.app.ui.components.LedgeKitProgressBar
+import com.ledgekit.app.ui.components.ledgeKitOutlinedTextFieldColors
 import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
+import com.ledgekit.app.ui.theme.LedgeKitRadius
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 
 @Composable
@@ -78,7 +80,7 @@ internal fun Hub2027ResolutionsSection(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // 1. Motto Hero Banner + Quick Import/Export Bar
         Surface(
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(LedgeKitRadius.R16),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -162,12 +164,7 @@ internal fun Hub2027ResolutionsSection(
 
         // Empty State (privacy-safe for fresh installs & shared APKs)
         if (!hasAnyPlan) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfacePrimary,
-                border = BorderStroke(1.dp, cs.borderPrimary),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -183,40 +180,32 @@ internal fun Hub2027ResolutionsSection(
                         style = LedgeKitTextStyles.Caption5,
                         color = cs.textSecondary
                     )
-                    Button(
+                    LedgeKitButton(
+                        text = "Import 2027 Plan (.json)",
                         onClick = onImportJsonFile,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = cs.actionPrimary),
+                        type = LedgeKitButtonType.Primary,
+                        size = LedgeKitButtonSize.Sm,
+                        leadingIcon = Icons.Default.UploadFile,
                         modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.UploadFile,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "  Import 2027 Plan (.json)",
-                            style = LedgeKitTextStyles.ButtonSm
-                        )
-                    }
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        OutlinedButton(
+                        LedgeKitButton(
+                            text = "Paste JSON",
                             onClick = { showPasteJsonDialog = true },
-                            shape = RoundedCornerShape(14.dp),
+                            type = LedgeKitButtonType.Secondary,
+                            size = LedgeKitButtonSize.Xsm,
                             modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Paste JSON", style = LedgeKitTextStyles.ButtonXsm)
-                        }
-                        OutlinedButton(
+                        )
+                        LedgeKitButton(
+                            text = "+ Add Goal",
                             onClick = { showAddGoalDialog = true },
-                            shape = RoundedCornerShape(14.dp),
+                            type = LedgeKitButtonType.Secondary,
+                            size = LedgeKitButtonSize.Xsm,
                             modifier = Modifier.weight(1f)
-                        ) {
-                            Text("+ Add Goal", style = LedgeKitTextStyles.ButtonXsm)
-                        }
+                        )
                     }
                 }
             }
@@ -224,12 +213,7 @@ internal fun Hub2027ResolutionsSection(
 
         // 2. 2027 Scorecard Card
         if (scorecard.isNotEmpty()) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfacePrimary,
-                border = BorderStroke(1.dp, cs.borderPrimary),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -256,6 +240,7 @@ internal fun Hub2027ResolutionsSection(
                             Surface(
                                 shape = CircleShape,
                                 color = cs.surfacePrimarySubtle,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable { showAddGoalDialog = true }
@@ -281,6 +266,7 @@ internal fun Hub2027ResolutionsSection(
                             Surface(
                                 shape = CircleShape,
                                 color = cs.surfaceSecondary,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable { showResetConfirm = true }
@@ -297,14 +283,11 @@ internal fun Hub2027ResolutionsSection(
                         }
                     }
 
-                    LinearProgressIndicator(
-                        progress = { scoreProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape),
+                    LedgeKitProgressBar(
+                        progress = scoreProgress,
                         color = cs.textSuccess,
-                        trackColor = cs.surfaceSecondary
+                        trackColor = cs.surfaceSecondary,
+                        height = 6.dp
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -342,12 +325,7 @@ internal fun Hub2027ResolutionsSection(
 
         // 4. Personal Rules Card
         if (personalRules.isNotEmpty()) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = cs.surfacePrimary,
-                border = BorderStroke(1.dp, cs.borderPrimary),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -411,9 +389,9 @@ internal fun Hub2027ResolutionsSection(
     }
 
     if (showResetConfirm) {
-        AlertDialog(
+        LedgeKitModalDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset or Clear 2027 Plan?", style = LedgeKitTextStyles.Title3) },
+            title = { Text("Reset or Clear 2027 Plan?") },
             text = {
                 Text(
                     text = "Reset checkmarks back to 0 completed, or clear all imported goals & resolutions. Your Blind Vault deposits are never affected.",
@@ -421,24 +399,33 @@ internal fun Hub2027ResolutionsSection(
                 )
             },
             confirmButton = {
-                Button(onClick = {
-                    showResetConfirm = false
-                    onResetCheckmarks()
-                }) {
-                    Text("Reset Checkmarks")
-                }
+                LedgeKitButton(
+                    text = "Reset",
+                    onClick = {
+                        showResetConfirm = false
+                        onResetCheckmarks()
+                    },
+                    type = LedgeKitButtonType.Primary,
+                    size = LedgeKitButtonSize.Sm
+                )
             },
             dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = {
-                        showResetConfirm = false
-                        onClearPlan()
-                    }) {
-                        Text("Clear All", color = cs.textError)
-                    }
-                    TextButton(onClick = { showResetConfirm = false }) {
-                        Text("Cancel")
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LedgeKitButton(
+                        text = "Clear All",
+                        onClick = {
+                            showResetConfirm = false
+                            onClearPlan()
+                        },
+                        type = LedgeKitButtonType.Error,
+                        size = LedgeKitButtonSize.Sm
+                    )
+                    LedgeKitButton(
+                        text = "Cancel",
+                        onClick = { showResetConfirm = false },
+                        type = LedgeKitButtonType.Tertiary,
+                        size = LedgeKitButtonSize.Sm
+                    )
                 }
             }
         )
@@ -452,11 +439,12 @@ private fun ScorecardRow(
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(LedgeKitRadius.R12),
         color = if (item.completed) cs.surfaceSuccessSubtle else cs.surfaceSecondary,
+        border = BorderStroke(1.dp, if (item.completed) cs.textSuccess.copy(alpha = 0.25f) else cs.borderPrimary),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(LedgeKitRadius.R12))
             .clickable(onClick = onToggle)
     ) {
         Row(
@@ -511,12 +499,7 @@ private fun ResolutionCard(
     val cs = LedgeKitDesign.colors
     val doneCount = item.actions.count { it.done }
 
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = cs.surfacePrimary,
-        border = BorderStroke(1.dp, cs.borderPrimary),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier
@@ -598,7 +581,7 @@ private fun ResolutionCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(LedgeKitRadius.R8))
                                 .clickable { onToggleAction(act.id) }
                                 .padding(vertical = 5.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -607,6 +590,7 @@ private fun ResolutionCard(
                             Surface(
                                 shape = CircleShape,
                                 color = if (act.done) cs.textSuccess else cs.surfaceSecondary,
+                                border = BorderStroke(1.dp, if (act.done) cs.textSuccess else cs.borderPrimary),
                                 modifier = Modifier.size(18.dp)
                             ) {
                                 if (act.done) {
@@ -642,16 +626,18 @@ private fun AddScorecardGoalDialog(
     var title by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Personal") }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add 2027 Goal", style = LedgeKitTextStyles.Title3) },
+        title = { Text("Add 2027 Goal") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Goal title") },
                     singleLine = true,
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
@@ -659,22 +645,28 @@ private fun AddScorecardGoalDialog(
                     onValueChange = { category = it },
                     label = { Text("Category (Health, Career, Business…)") },
                     singleLine = true,
+                    shape = LedgeKitInputShape,
+                    colors = ledgeKitOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
         },
         confirmButton = {
-            Button(
+            LedgeKitButton(
+                text = "Add Goal",
                 onClick = { onAdd(title, category) },
-                enabled = title.trim().isNotEmpty()
-            ) {
-                Text("Add Goal")
-            }
+                enabled = title.trim().isNotEmpty(),
+                type = LedgeKitButtonType.Primary,
+                size = LedgeKitButtonSize.Sm
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
+            LedgeKitButton(
+                text = "Cancel",
+                onClick = onDismiss,
+                type = LedgeKitButtonType.Tertiary,
+                size = LedgeKitButtonSize.Sm
+            )
         }
     )
 }
@@ -686,9 +678,9 @@ private fun PastePlanJsonDialog(
 ) {
     var jsonText by remember { mutableStateOf("") }
 
-    AlertDialog(
+    LedgeKitModalDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Paste 2027 Plan JSON", style = LedgeKitTextStyles.Title3) },
+        title = { Text("Paste 2027 Plan JSON") },
         text = {
             OutlinedTextField(
                 value = jsonText,
@@ -696,21 +688,27 @@ private fun PastePlanJsonDialog(
                 placeholder = { Text("{ \"resolutions\": [...], \"scorecard\": [...] }") },
                 minLines = 5,
                 maxLines = 8,
+                shape = LedgeKitInputShape,
+                colors = ledgeKitOutlinedTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
         },
         confirmButton = {
-            Button(
+            LedgeKitButton(
+                text = "Import",
                 onClick = { onImport(jsonText) },
-                enabled = jsonText.trim().startsWith("{")
-            ) {
-                Text("Import")
-            }
+                enabled = jsonText.trim().startsWith("{"),
+                type = LedgeKitButtonType.Primary,
+                size = LedgeKitButtonSize.Sm
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
+            LedgeKitButton(
+                text = "Cancel",
+                onClick = onDismiss,
+                type = LedgeKitButtonType.Tertiary,
+                size = LedgeKitButtonSize.Sm
+            )
         }
     )
 }

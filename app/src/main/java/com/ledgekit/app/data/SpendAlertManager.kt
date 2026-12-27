@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.ledgekit.app.MainActivity
+import com.ledgekit.app.R
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -269,7 +270,8 @@ object SpendAlertManager {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_ledgekit)
+            .setColor(0xFF2563EB.toInt())
             .setContentTitle(primary.title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
