@@ -7,6 +7,19 @@ plugins {
     id("jacoco")
 }
 
+val robolectricSdk34 by configurations.creating {
+    isTransitive = false
+}
+val robolectricSdk35 by configurations.creating {
+    isTransitive = false
+}
+
+val prepareRobolectricOfflineJars by tasks.registering(Sync::class) {
+    from(robolectricSdk34)
+    from(robolectricSdk35)
+    into(layout.buildDirectory.dir("robolectric-jars"))
+}
+
 android {
     namespace = "com.ledgekit.app"
     compileSdk = 36
@@ -15,8 +28,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 266
-        versionName = "6.0.79"
+        versionCode = 267
+        versionName = "6.0.80"
         val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
             .orElse("https://logeshn.github.io/ledgekit-android/split.html")
             .get()
@@ -129,6 +142,12 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.maxHeapSize = "2g"
+                it.dependsOn(prepareRobolectricOfflineJars)
+                it.systemProperty("robolectric.offline", "true")
+                it.systemProperty(
+                    "robolectric.dependency.dir",
+                    layout.buildDirectory.dir("robolectric-jars").get().asFile.absolutePath
+                )
             }
         }
     }
@@ -190,6 +209,8 @@ dependencies {
     testImplementation(libs.androidx.room.testing)
     testImplementation(composeBom)
     testImplementation(libs.robolectric)
+    robolectricSdk34("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+    robolectricSdk35("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.test.core.ktx)
