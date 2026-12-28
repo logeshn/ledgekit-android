@@ -172,5 +172,6 @@ data class WeightEntryEntity(
     val personName: String,
     val dateMillis: Long,
     val weightKg: Double,
-    val note: String
+    val note: String,
+    val waistCm: Double? = null
 )

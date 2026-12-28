@@ -30,7 +30,7 @@ import java.io.RandomAccessFile
         WeightPersonProfileEntity::class,
         WeightEntryEntity::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -478,6 +478,16 @@ abstract class AppDatabase : RoomDatabase() {
          * `limitAmount`, `targetAmount`, `savedAmount`) across wallets, transactions, budgets,
          * and goals so exact integer `*_paise` columns are the single persisted source of truth.
          */
+        /**
+         * Room v13 -> v14:
+         * Adds optional nullable `waistCm` column to `weight_entries` for discreet waist tracking.
+         */
+        val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `weight_entries` ADD COLUMN `waistCm` REAL DEFAULT NULL")
+            }
+        }
+
         val MIGRATION_12_13 = object : Migration(12, 13) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // Belt-and-suspenders backfill before dropping legacy columns
@@ -859,7 +869,8 @@ abstract class AppDatabase : RoomDatabase() {
                     MIGRATION_9_10,
                     MIGRATION_10_11,
                     MIGRATION_11_12,
-                    MIGRATION_12_13
+                    MIGRATION_12_13,
+                    MIGRATION_13_14
                 )
                 .addCallback(SeedCallback())
 

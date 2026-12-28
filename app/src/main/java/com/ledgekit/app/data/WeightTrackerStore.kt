@@ -32,7 +32,8 @@ data class WeightEntry(
     val personName: String = "Me",
     val dateMillis: Long = System.currentTimeMillis(),
     val weightKg: Double,
-    val note: String = ""
+    val note: String = "",
+    val waistCm: Double? = null
 )
 
 data class WeightAnalytics(
@@ -62,6 +63,10 @@ object WeightTrackerStore {
     private const val KEY_ROOM_MIGRATED = "room_migrated_v11"
     private const val SHADOW_KEY = "weight_tracker"
     private const val KEY_INCLUDE_IN_BACKUP = "include_in_full_backup"
+    private const val KEY_WAIST_UNIT_INCHES = "waist_unit_inches"
+    const val CM_PER_INCH = 2.54
+    const val MIN_WAIST_CM = 30.0
+    const val MAX_WAIST_CM = 250.0
 
     private val migrationMutex = Mutex()
     @Volatile
@@ -93,7 +98,8 @@ object WeightTrackerStore {
         personName = personName,
         dateMillis = dateMillis,
         weightKg = weightKg,
-        note = note
+        note = note,
+        waistCm = waistCm
     )
 
     private fun WeightEntryEntity.toDomain(): WeightEntry = WeightEntry(
@@ -101,7 +107,8 @@ object WeightTrackerStore {
         personName = personName,
         dateMillis = dateMillis,
         weightKg = weightKg,
-        note = note
+        note = note,
+        waistCm = waistCm
     )
 
     fun computeBmi(weightKg: Double?, heightCm: Double): BmiResult? {
@@ -133,7 +140,27 @@ object WeightTrackerStore {
 
     fun feetInchesToCm(feet: Int, inches: Double): Double {
         val totalInches = (feet.coerceAtLeast(0) * 12.0) + inches.coerceIn(0.0, 11.9)
-        return totalInches * 2.54
+        return totalInches * CM_PER_INCH
+    }
+
+    fun inchesToCm(inches: Double): Double = inches * CM_PER_INCH
+
+    fun cmToInches(cm: Double): Double = cm / CM_PER_INCH
+
+    fun normalizeWaistCm(value: Double?): Double? =
+        value?.takeIf { it.isFinite() && it in MIN_WAIST_CM..MAX_WAIST_CM }
+
+    fun computeWaistToHeightRatio(waistCm: Double?, heightCm: Double): Double? {
+        val validWaist = normalizeWaistCm(waistCm) ?: return null
+        if (heightCm < 50.0 || heightCm > 260.0) return null
+        return validWaist / heightCm
+    }
+
+    fun isWaistUnitInches(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_WAIST_UNIT_INCHES, true)
+
+    fun setWaistUnitInches(context: Context, useInches: Boolean) {
+        prefs(context).edit().putBoolean(KEY_WAIST_UNIT_INCHES, useInches).apply()
     }
 
     private fun loadLegacySnapshot(context: Context): WeightTrackerSnapshot? {
@@ -544,6 +571,7 @@ object WeightTrackerStore {
                     put("dateMillis", e.dateMillis)
                     put("weightKg", e.weightKg)
                     put("note", e.note)
+                    normalizeWaistCm(e.waistCm)?.let { put("waistCm", it) }
                 }
             )
         }
@@ -558,13 +586,19 @@ object WeightTrackerStore {
                     val o = arr.optJSONObject(i) ?: continue
                     val w = o.optDouble("weightKg", 0.0)
                     if (w > 0.0) {
+                        val rawWaist = if (o.has("waistCm") && !o.isNull("waistCm")) {
+                            o.optDouble("waistCm", Double.NaN)
+                        } else {
+                            Double.NaN
+                        }
                         add(
                             WeightEntry(
                                 id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
                                 personName = o.optString("personName").ifBlank { "Me" },
                                 dateMillis = o.optLong("dateMillis", System.currentTimeMillis()),
                                 weightKg = w,
-                                note = o.optString("note", "")
+                                note = o.optString("note", ""),
+                                waistCm = normalizeWaistCm(rawWaist)
                             )
                         )
                     }

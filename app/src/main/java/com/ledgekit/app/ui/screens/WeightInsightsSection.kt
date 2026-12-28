@@ -1,5 +1,6 @@
 package com.ledgekit.app.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,7 +21,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,8 +40,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.DateTimeFormatters
+import com.ledgekit.app.data.WaistDeltaRow
+import com.ledgekit.app.data.WaistInsightsSummary
+import com.ledgekit.app.data.WeightTrackerStore
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.WeightAnalytics
 import com.ledgekit.app.data.WeightEntry
@@ -69,9 +78,15 @@ internal fun WeightInsightsContent(
     accentSoft: Color
 ) {
     val cs = LedgeKitDesign.colors
+    val context = LocalContext.current
     val insights = remember(analytics.entriesAsc) {
         WeightTransferHelper.computeInsights(analytics.entriesAsc)
     }
+    val waistInsights = remember(analytics.entriesAsc, selectedProfile.heightCm) {
+        WeightTransferHelper.computeWaistInsights(analytics.entriesAsc, selectedProfile.heightCm)
+    }
+    var showWaistDetails by rememberSaveable { mutableStateOf(false) }
+    var useInches by remember { mutableStateOf(WeightTrackerStore.isWaistUnitInches(context)) }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         // Range Filter Bar
@@ -496,6 +511,19 @@ internal fun WeightInsightsContent(
                 }
             }
         }
+
+        // 6. Private Waist Measurements Card (Hidden by default)
+        WaistInsightsDrawerCard(
+            waistInsights = waistInsights,
+            expanded = showWaistDetails,
+            useInches = useInches,
+            accent = accent,
+            onToggleExpanded = { showWaistDetails = !showWaistDetails },
+            onSwitchUnit = { nextInches ->
+                useInches = nextInches
+                WeightTrackerStore.setWaistUnitInches(context, nextInches)
+            }
+        )
     }
 }
 
@@ -734,6 +762,331 @@ private fun WeightSwingsBarCanvas(deltas: List<WeightSwingPoint>) {
             Text(recent.first().dateLabel, color = cs.textTertiary, fontSize = LedgeKitTextStyles.Micro.fontSize)
             Text("Green: drop • Red: gain", color = cs.textTertiary, fontSize = LedgeKitTextStyles.Micro.fontSize)
             Text(recent.last().dateLabel, color = cs.textTertiary, fontSize = LedgeKitTextStyles.Micro.fontSize)
+        }
+    }
+}
+
+private fun fmtWaist(cm: Double, useInches: Boolean): String {
+    val value = if (useInches) WeightTrackerStore.cmToInches(cm) else cm
+    val unit = if (useInches) "in" else "cm"
+    return "${Money.formatNumber(value, maxDecimals = 1, grouped = false)} $unit"
+}
+
+private fun fmtSignedWaist(diffCm: Double, useInches: Boolean): String {
+    val value = if (useInches) WeightTrackerStore.cmToInches(diffCm) else diffCm
+    val unit = if (useInches) "in" else "cm"
+    val clean = Money.formatNumber(abs(value), maxDecimals = 1, grouped = false)
+    return when {
+        abs(value) < 0.05 -> "0 $unit"
+        value > 0.0 -> "+$clean $unit"
+        else -> "-$clean $unit"
+    }
+}
+
+@Composable
+private fun WaistInsightsDrawerCard(
+    waistInsights: WaistInsightsSummary,
+    expanded: Boolean,
+    useInches: Boolean,
+    accent: Color,
+    onToggleExpanded: () -> Unit,
+    onSwitchUnit: (Boolean) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleExpanded() },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Waist measurements",
+                        color = cs.textPrimary,
+                        fontSize = LedgeKitTextStyles.Body3.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    val sub = if (waistInsights.entryCount > 0) {
+                        val unitLabel = if (waistInsights.entryCount == 1) "entry" else "entries"
+                        "Private • ${waistInsights.entryCount} $unitLabel saved • Tap to view differences"
+                    } else {
+                        "Private • Optional • Log via + Log Weight"
+                    }
+                    Text(
+                        text = sub,
+                        color = cs.textSecondary,
+                        fontSize = LedgeKitTextStyles.Caption5.fontSize
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary)
+                ) {
+                    Text(
+                        text = if (expanded) "Hide ▴" else "Show ▾",
+                        color = if (expanded) accent else cs.textSecondary,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = expanded) {
+                WaistInsightsExpandedBody(
+                    waistInsights = waistInsights,
+                    useInches = useInches,
+                    accent = accent,
+                    onSwitchUnit = onSwitchUnit
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WaistInsightsExpandedBody(
+    waistInsights: WaistInsightsSummary,
+    useInches: Boolean,
+    accent: Color,
+    onSwitchUnit: (Boolean) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    if (waistInsights.entryCount == 0) {
+        Text(
+            text = "No waist measurements in this range yet. Open + Log Weight and tap 'Add waist measurement' to track discreetly.",
+            color = cs.textSecondary,
+            fontSize = LedgeKitTextStyles.Caption5.fontSize
+        )
+        return
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        HorizontalDivider(color = cs.borderPrimary)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val totalChg = waistInsights.totalChangeCm
+            if (totalChg != null && waistInsights.entryCount >= 2) {
+                val isLoss = totalChg <= 0.0
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (isLoss) cs.surfaceSuccessSubtle else cs.surfaceWarningSubtle
+                ) {
+                    Text(
+                        text = "Total ${fmtSignedWaist(totalChg, useInches)}",
+                        color = if (isLoss) cs.textSuccess else cs.textWarning,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            } else {
+                Text(
+                    text = "Add 2+ entries to track difference",
+                    color = cs.textTertiary,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize
+                )
+            }
+            WaistUnitPillSwitch(
+                useInches = useInches,
+                accent = accent,
+                onSwitchUnit = onSwitchUnit
+            )
+        }
+
+        val startText = waistInsights.startWaistCm?.let { fmtWaist(it, useInches) } ?: "—"
+        val latestText = waistInsights.latestWaistCm?.let { fmtWaist(it, useInches) } ?: "—"
+        val thirdLabel = if (waistInsights.waistToHeightRatio != null) "WHtR" else "Lowest"
+        val thirdText = waistInsights.waistToHeightRatio?.let {
+            Money.formatNumber(it, maxDecimals = 2, grouped = false)
+        } ?: waistInsights.lowestWaistCm?.let { fmtWaist(it, useInches) } ?: "—"
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            InsightMiniMetric("Start", startText, Modifier.weight(1f))
+            InsightMiniMetric("Latest", latestText, Modifier.weight(1f))
+            InsightMiniMetric(thirdLabel, thirdText, Modifier.weight(1f))
+        }
+
+        if (waistInsights.entriesAsc.size >= 2) {
+            WaistTrendSparkline(
+                entriesAsc = waistInsights.entriesAsc,
+                useInches = useInches,
+                accent = accent
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = "Differences over time",
+                color = cs.textSecondary,
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+            waistInsights.deltaRowsDesc.forEachIndexed { idx, row ->
+                if (idx > 0) {
+                    HorizontalDivider(
+                        color = cs.borderPrimary,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+                WaistDeltaRowItem(row = row, useInches = useInches)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WaistTrendSparkline(
+    entriesAsc: List<WeightEntry>,
+    useInches: Boolean,
+    accent: Color
+) {
+    val cs = LedgeKitDesign.colors
+    val values = entriesAsc.mapNotNull { it.waistCm }
+    if (values.size < 2) return
+    val minVal = (values.minOrNull() ?: 0.0) - 1.0
+    val maxVal = (values.maxOrNull() ?: 100.0) + 1.0
+    val span = (maxVal - minVal).coerceAtLeast(1.0)
+    val gridColor = cs.borderPrimary
+    val dotCenter = cs.surfacePrimary
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(84.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            val padX = 10f
+            val padY = 10f
+            val usableW = (w - padX * 2).coerceAtLeast(1f)
+            val usableH = (h - padY * 2).coerceAtLeast(1f)
+
+            drawLine(
+                color = gridColor,
+                start = Offset(padX, padY + usableH / 2f),
+                end = Offset(w - padX, padY + usableH / 2f),
+                strokeWidth = 1.5f
+            )
+
+            val coords = values.mapIndexed { idx, cm ->
+                val x = padX + (idx.toFloat() / (values.size - 1).coerceAtLeast(1)) * usableW
+                val norm = ((cm - minVal) / span).toFloat().coerceIn(0f, 1f)
+                Offset(x, padY + (1f - norm) * usableH)
+            }
+
+            val linePath = Path().apply {
+                moveTo(coords.first().x, coords.first().y)
+                for (i in 1 until coords.size) lineTo(coords[i].x, coords[i].y)
+            }
+            drawPath(
+                path = linePath,
+                color = accent,
+                style = Stroke(width = 4f, cap = StrokeCap.Round)
+            )
+            coords.forEachIndexed { idx, pt ->
+                drawCircle(color = dotCenter, radius = if (idx == coords.lastIndex) 7f else 5f, center = pt)
+                drawCircle(color = accent, radius = if (idx == coords.lastIndex) 4.5f else 3f, center = pt)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = DateTimeFormatters.formatDayMonth(entriesAsc.first().dateMillis),
+                color = cs.textTertiary,
+                fontSize = LedgeKitTextStyles.Micro.fontSize
+            )
+            Text(
+                text = "Waist trend (${if (useInches) "in" else "cm"})",
+                color = cs.textTertiary,
+                fontSize = LedgeKitTextStyles.Micro.fontSize
+            )
+            Text(
+                text = DateTimeFormatters.formatDayMonth(entriesAsc.last().dateMillis),
+                color = cs.textTertiary,
+                fontSize = LedgeKitTextStyles.Micro.fontSize
+            )
+        }
+    }
+}
+
+@Composable
+private fun WaistDeltaRowItem(row: WaistDeltaRow, useInches: Boolean) {
+    val cs = LedgeKitDesign.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = DateTimeFormatters.formatDayMonthYear(row.dateMillis),
+                color = cs.textPrimary,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
+                fontWeight = FontWeight.SemiBold
+            )
+            val detail = if (row.note.isNotBlank()) {
+                "${fmtKg(row.weightKg)} • ${row.note}"
+            } else {
+                "Weight ${fmtKg(row.weightKg)}"
+            }
+            Text(
+                text = detail,
+                color = cs.textTertiary,
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = fmtWaist(row.waistCm, useInches),
+                color = cs.textPrimary,
+                fontSize = LedgeKitTextStyles.Body6.fontSize,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (row.diffCm != null) {
+                val deltaColor = when {
+                    row.diffCm < -0.05 -> cs.textSuccess
+                    row.diffCm > 0.05 -> cs.textWarning
+                    else -> cs.textTertiary
+                }
+                Text(
+                    text = fmtSignedWaist(row.diffCm, useInches),
+                    color = deltaColor,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                Text(
+                    text = "Baseline",
+                    color = cs.textTertiary,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize
+                )
+            }
         }
     }
 }

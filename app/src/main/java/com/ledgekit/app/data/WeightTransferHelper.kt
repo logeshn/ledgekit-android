@@ -67,6 +67,26 @@ data class WeightInsightsSummary(
     val monthlySummaries: List<WeightMonthlySummary>
 )
 
+data class WaistDeltaRow(
+    val entryId: String,
+    val dateMillis: Long,
+    val waistCm: Double,
+    val diffCm: Double?,
+    val weightKg: Double,
+    val note: String
+)
+
+data class WaistInsightsSummary(
+    val entryCount: Int,
+    val startWaistCm: Double?,
+    val latestWaistCm: Double?,
+    val lowestWaistCm: Double?,
+    val totalChangeCm: Double?,
+    val waistToHeightRatio: Double?,
+    val entriesAsc: List<WeightEntry>,
+    val deltaRowsDesc: List<WaistDeltaRow>
+)
+
 object WeightTransferHelper {
 
     private val ISO_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
@@ -96,6 +116,10 @@ object WeightTransferHelper {
         val personIdx = headers.indexOfFirst {
             it.contains("person") || it.contains("profile") || it.contains("name")
         }
+        val waistIdx = headers.indexOfFirst { it.contains("waist") }
+        val waistHeaderIsInches = waistIdx >= 0 &&
+            (headers[waistIdx].contains("inch") || headers[waistIdx].contains("(in)")) &&
+            !headers[waistIdx].contains("cm")
         if (dateIdx < 0 || weightIdx < 0) {
             return WeightImportParseResult(emptyList(), skippedRows = lines.size - 1)
         }
@@ -118,13 +142,21 @@ object WeightTransferHelper {
                 defaultPerson
             }
             val note = if (noteIdx >= 0) cols.getOrNull(noteIdx)?.trim().orEmpty() else ""
+            val waistCm = if (waistIdx >= 0) {
+                val rawWaist = cols.getOrNull(waistIdx)?.trim().orEmpty().replace(",", "").toDoubleOrNull()
+                val converted = rawWaist?.let { if (waistHeaderIsInches) WeightTrackerStore.inchesToCm(it) else it }
+                WeightTrackerStore.normalizeWaistCm(converted)?.let { round2(it) }
+            } else {
+                null
+            }
             entries.add(
                 WeightEntry(
                     id = UUID.randomUUID().toString(),
                     personName = person,
                     dateMillis = dateMillis,
                     weightKg = round2(weightKg),
-                    note = note
+                    note = note,
+                    waistCm = waistCm
                 )
             )
         }
@@ -220,13 +252,21 @@ object WeightTransferHelper {
                 .ifBlank { o.optString("person") }
                 .trim()
                 .ifBlank { defaultPerson }
+            val rawWaistCm = when {
+                o.has("waistCm") && !o.isNull("waistCm") -> o.optDouble("waistCm", Double.NaN)
+                o.has("waistIn") && !o.isNull("waistIn") ->
+                    WeightTrackerStore.inchesToCm(o.optDouble("waistIn", Double.NaN))
+                else -> Double.NaN
+            }
+            val validWaistCm = WeightTrackerStore.normalizeWaistCm(rawWaistCm)?.let { round2(it) }
             out.add(
                 WeightEntry(
                     id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
                     personName = person,
                     dateMillis = dateMillis,
                     weightKg = round2(weight),
-                    note = o.optString("note", "")
+                    note = o.optString("note", ""),
+                    waistCm = validWaistCm
                 )
             )
         }
@@ -318,14 +358,18 @@ object WeightTransferHelper {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): String {
         val sb = StringBuilder()
-        sb.append("Date,Person,Weight,Note\n")
+        sb.append("Date,Person,Weight,Note,Waist (cm)\n")
         entries.sortedBy { it.dateMillis }.forEach { e ->
             val dateStr = Instant.ofEpochMilli(e.dateMillis).atZone(zoneId).toLocalDate().format(ISO_DATE_FMT)
             val weightStr = Money.formatNumber(e.weightKg, maxDecimals = 2, grouped = false)
+            val waistStr = WeightTrackerStore.normalizeWaistCm(e.waistCm)
+                ?.let { Money.formatNumber(it, maxDecimals = 1, grouped = false) }
+                .orEmpty()
             sb.append(csvEscape(dateStr)).append(',')
                 .append(csvEscape(e.personName)).append(',')
                 .append(weightStr).append(',')
-                .append(csvEscape(e.note)).append('\n')
+                .append(csvEscape(e.note)).append(',')
+                .append(waistStr).append('\n')
         }
         return sb.toString()
     }
@@ -350,16 +394,22 @@ object WeightTransferHelper {
             append(inlineStrCell("B1", "Person"))
             append(inlineStrCell("C1", "Weight"))
             append(inlineStrCell("D1", "Note"))
+            append(inlineStrCell("E1", "Waist (cm)"))
             append("</row>")
             sorted.forEachIndexed { idx, e ->
                 val r = idx + 2
                 val dateStr = Instant.ofEpochMilli(e.dateMillis).atZone(zoneId).toLocalDate().format(ISO_DATE_FMT)
                 val weightStr = Money.formatNumber(e.weightKg, maxDecimals = 2, grouped = false)
+                val validWaist = WeightTrackerStore.normalizeWaistCm(e.waistCm)
                 append("""<row r="$r">""")
                 append(inlineStrCell("A$r", dateStr))
                 append(inlineStrCell("B$r", e.personName))
                 append("""<c r="C$r"><v>$weightStr</v></c>""")
                 append(inlineStrCell("D$r", e.note))
+                if (validWaist != null) {
+                    val waistStr = Money.formatNumber(validWaist, maxDecimals = 1, grouped = false)
+                    append("""<c r="E$r"><v>$waistStr</v></c>""")
+                }
                 append("</row>")
             }
             append("</sheetData></worksheet>")
@@ -505,6 +555,54 @@ object WeightTransferHelper {
             longestDownStreak = longestDownStreak,
             aboveLowestKg = aboveLowestKg,
             monthlySummaries = monthlySummaries
+        )
+    }
+
+    fun computeWaistInsights(
+        entriesAsc: List<WeightEntry>,
+        heightCm: Double = 0.0
+    ): WaistInsightsSummary {
+        val waistAsc = entriesAsc
+            .filter { WeightTrackerStore.normalizeWaistCm(it.waistCm) != null }
+            .sortedBy { it.dateMillis }
+        if (waistAsc.isEmpty()) {
+            return WaistInsightsSummary(
+                entryCount = 0,
+                startWaistCm = null,
+                latestWaistCm = null,
+                lowestWaistCm = null,
+                totalChangeCm = null,
+                waistToHeightRatio = null,
+                entriesAsc = emptyList(),
+                deltaRowsDesc = emptyList()
+            )
+        }
+        val start = waistAsc.first().waistCm!!
+        val latest = waistAsc.last().waistCm!!
+        val lowest = waistAsc.minOf { it.waistCm!! }
+        val totalChange = if (waistAsc.size >= 2) round2(latest - start) else 0.0
+        val whtr = WeightTrackerStore.computeWaistToHeightRatio(latest, heightCm)?.let { round2(it) }
+        val rowsAsc = waistAsc.mapIndexed { idx, entry ->
+            val cm = entry.waistCm!!
+            val diff = if (idx > 0) round2(cm - waistAsc[idx - 1].waistCm!!) else null
+            WaistDeltaRow(
+                entryId = entry.id,
+                dateMillis = entry.dateMillis,
+                waistCm = cm,
+                diffCm = diff,
+                weightKg = entry.weightKg,
+                note = entry.note
+            )
+        }
+        return WaistInsightsSummary(
+            entryCount = waistAsc.size,
+            startWaistCm = round2(start),
+            latestWaistCm = round2(latest),
+            lowestWaistCm = round2(lowest),
+            totalChangeCm = totalChange,
+            waistToHeightRatio = whtr,
+            entriesAsc = waistAsc,
+            deltaRowsDesc = rowsAsc.reversed()
         )
     }
 

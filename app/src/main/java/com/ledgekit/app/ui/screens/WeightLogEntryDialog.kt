@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -81,6 +83,22 @@ internal fun WeightLogEntryDialog(
     }
     var showWeightDatePicker by remember { mutableStateOf(false) }
     var noteText by remember(editingEntry) { mutableStateOf(editingEntry?.note ?: "") }
+    var useInches by remember { mutableStateOf(WeightTrackerStore.isWaistUnitInches(context)) }
+    var showWaistField by remember(editingEntry) { mutableStateOf(editingEntry?.waistCm != null) }
+    var waistText by remember(editingEntry) {
+        val initialCm = editingEntry?.waistCm
+        val formatted = if (initialCm != null) {
+            val displayVal = if (WeightTrackerStore.isWaistUnitInches(context)) {
+                WeightTrackerStore.cmToInches(initialCm)
+            } else {
+                initialCm
+            }
+            String.format(Locale.US, "%.1f", displayVal)
+        } else {
+            ""
+        }
+        mutableStateOf(formatted)
+    }
     val liveW = weightText.toDoubleOrNull()
     val liveBmi = WeightTrackerStore.computeBmi(liveW, selectedProfile.heightCm)
 
@@ -177,6 +195,32 @@ internal fun WeightLogEntryDialog(
                 }
             }
 
+            WaistOptionalInputSection(
+                expanded = showWaistField,
+                waistText = waistText,
+                useInches = useInches,
+                heightCm = selectedProfile.heightCm,
+                accent = accent,
+                fieldColors = fieldColors,
+                onToggleExpanded = { showWaistField = it },
+                onWaistTextChange = { waistText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                onSwitchUnit = { nextInches ->
+                    if (nextInches != useInches) {
+                        val currentNum = waistText.toDoubleOrNull()
+                        if (currentNum != null && currentNum.isFinite() && currentNum > 0.0) {
+                            val converted = if (nextInches) {
+                                WeightTrackerStore.cmToInches(currentNum)
+                            } else {
+                                WeightTrackerStore.inchesToCm(currentNum)
+                            }
+                            waistText = String.format(Locale.US, "%.1f", converted)
+                        }
+                        useInches = nextInches
+                        WeightTrackerStore.setWaistUnitInches(context, nextInches)
+                    }
+                }
+            )
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Date",
@@ -261,6 +305,26 @@ internal fun WeightLogEntryDialog(
                         Toast.makeText(context, "Enter a valid weight in kg", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
+                    val trimmedWaist = waistText.trim()
+                    val parsedWaistCm: Double? = if (trimmedWaist.isEmpty()) {
+                        null
+                    } else {
+                        val rawVal = trimmedWaist.toDoubleOrNull()
+                        val asCm = rawVal?.let {
+                            if (useInches) WeightTrackerStore.inchesToCm(it) else it
+                        }
+                        val validCm = WeightTrackerStore.normalizeWaistCm(asCm)
+                        if (validCm == null) {
+                            val rangeHint = if (useInches) "12–98 in" else "30–250 cm"
+                            Toast.makeText(
+                                context,
+                                "Enter a valid waist ($rangeHint) or leave blank",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@Button
+                        }
+                        kotlin.math.round(validCm * 100.0) / 100.0
+                    }
                     val item = (editingEntry ?: WeightEntry(
                         personName = selectedPerson,
                         dateMillis = pickedDateMillis,
@@ -269,7 +333,8 @@ internal fun WeightLogEntryDialog(
                         personName = selectedPerson,
                         dateMillis = pickedDateMillis,
                         weightKg = w,
-                        note = noteText.trim()
+                        note = noteText.trim(),
+                        waistCm = parsedWaistCm
                     )
                     onSave(item)
                 },
@@ -287,6 +352,184 @@ internal fun WeightLogEntryDialog(
                     fontSize = LedgeKitTextStyles.Body6.fontSize,
                     fontWeight = FontWeight.SemiBold
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WaistOptionalInputSection(
+    expanded: Boolean,
+    waistText: String,
+    useInches: Boolean,
+    heightCm: Double,
+    accent: Color,
+    fieldColors: androidx.compose.material3.TextFieldColors,
+    onToggleExpanded: (Boolean) -> Unit,
+    onWaistTextChange: (String) -> Unit,
+    onSwitchUnit: (Boolean) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    if (!expanded) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = cs.surfaceSecondary,
+            border = BorderStroke(1.dp, cs.borderPrimary),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onToggleExpanded(true) }
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Add waist measurement (optional)",
+                        color = cs.textPrimary,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Hidden on main screen • Visible in Insights",
+                        color = cs.textTertiary,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize
+                    )
+                }
+            }
+        }
+    }
+
+    AnimatedVisibility(visible = expanded) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = cs.surfacePrimarySubtle,
+            border = BorderStroke(1.dp, cs.borderPrimary),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (useInches) "Waist (in) • optional" else "Waist (cm) • optional",
+                            color = cs.textSecondary,
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Private • Shown only in Insights",
+                            color = cs.textTertiary,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        WaistUnitPillSwitch(
+                            useInches = useInches,
+                            accent = accent,
+                            onSwitchUnit = onSwitchUnit
+                        )
+                        Text(
+                            text = "Hide",
+                            color = cs.textTertiary,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clickable { onToggleExpanded(false) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = waistText,
+                    onValueChange = onWaistTextChange,
+                    placeholder = {
+                        Text(
+                            text = if (useInches) "e.g. 34.5" else "e.g. 88.0",
+                            color = cs.textTertiary
+                        )
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                val liveCm = waistText.toDoubleOrNull()?.let {
+                    if (useInches) WeightTrackerStore.inchesToCm(it) else it
+                }
+                val liveWhtr = WeightTrackerStore.computeWaistToHeightRatio(liveCm, heightCm)
+                if (liveWhtr != null) {
+                    val isHealthy = liveWhtr < 0.50
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isHealthy) cs.surfaceSuccessSubtle else cs.surfaceWarningSubtle
+                    ) {
+                        Text(
+                            text = String.format(
+                                Locale.US,
+                                "Waist-to-Height: %.2f • %s",
+                                liveWhtr,
+                                if (isHealthy) "Healthy (< 0.50)" else "Target < 0.50"
+                            ),
+                            color = if (isHealthy) cs.textSuccess else cs.textWarning,
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun WaistUnitPillSwitch(
+    useInches: Boolean,
+    accent: Color,
+    onSwitchUnit: (Boolean) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = cs.surfaceSecondary,
+        border = BorderStroke(1.dp, cs.borderPrimary)
+    ) {
+        Row(modifier = Modifier.padding(2.dp)) {
+            listOf("in" to true, "cm" to false).forEach { (label, inchesFlag) ->
+                val selected = useInches == inchesFlag
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = if (selected) accent else Color.Transparent,
+                    modifier = Modifier.clickable { onSwitchUnit(inchesFlag) }
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) CoreColors.Grayscale00 else cs.textSecondary,
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
             }
         }
     }

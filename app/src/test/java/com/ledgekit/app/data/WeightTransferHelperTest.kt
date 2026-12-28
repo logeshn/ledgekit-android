@@ -124,4 +124,36 @@ class WeightTransferHelperTest {
         assertEquals(2.0, insights.aboveLowestKg ?: 0.0, 0.001) // 85.8 - 83.8
         assertEquals(4, insights.monthlySummaries.size) // Dec 2025, Oct 2025, Sep 2025, Oct 2024
     }
+
+    @Test
+    fun waistCsvXlsxRoundTripAndInsightsComputeDeltasCorrectly() {
+        val entries = listOf(
+            WeightEntry(id = "a", personName = "Me", dateMillis = 1_700_000_000_000L, weightKg = 88.0, waistCm = 94.0),
+            WeightEntry(id = "b", personName = "Me", dateMillis = 1_701_000_000_000L, weightKg = 87.2, waistCm = null),
+            WeightEntry(id = "c", personName = "Me", dateMillis = 1_702_000_000_000L, weightKg = 86.4, waistCm = 91.5)
+        )
+        val csv = WeightTransferHelper.exportCsv(entries, zoneId = utc)
+        val parsedCsv = WeightTransferHelper.parseCsv(csv, defaultPerson = "Me", zoneId = utc)
+        assertEquals(3, parsedCsv.entries.size)
+        assertEquals(94.0, parsedCsv.entries[0].waistCm!!, 0.05)
+        assertEquals(null, parsedCsv.entries[1].waistCm)
+        assertEquals(91.5, parsedCsv.entries[2].waistCm!!, 0.05)
+
+        val xlsx = WeightTransferHelper.exportXlsxBytes(entries, zoneId = utc)
+        val parsedXlsx = WeightTransferHelper.parseXlsx(xlsx, defaultPerson = "Me", zoneId = utc)
+        assertEquals(3, parsedXlsx.entries.size)
+        assertEquals(94.0, parsedXlsx.entries[0].waistCm!!, 0.05)
+        assertEquals(null, parsedXlsx.entries[1].waistCm)
+        assertEquals(91.5, parsedXlsx.entries[2].waistCm!!, 0.05)
+
+        val waistInsights = WeightTransferHelper.computeWaistInsights(entries, heightCm = 175.0)
+        assertEquals(2, waistInsights.entryCount)
+        assertEquals(94.0, waistInsights.startWaistCm!!, 0.01)
+        assertEquals(91.5, waistInsights.latestWaistCm!!, 0.01)
+        assertEquals(-2.5, waistInsights.totalChangeCm!!, 0.01)
+        assertEquals(0.52, waistInsights.waistToHeightRatio!!, 0.01)
+        assertEquals(2, waistInsights.deltaRowsDesc.size)
+        assertEquals(-2.5, waistInsights.deltaRowsDesc[0].diffCm!!, 0.01)
+        assertEquals(null, waistInsights.deltaRowsDesc[1].diffCm)
+    }
 }

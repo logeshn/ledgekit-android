@@ -51,4 +51,32 @@ class WeightTrackerStoreTest {
         assertEquals(175.0, parsed.profiles.first().heightCm, 0.01)
         assertEquals(70.0, parsed.profiles.first().goalWeightKg, 0.01)
     }
+
+    @Test
+    fun waistConversionWhtrAndJsonRoundTripWorkCleanly() {
+        val cm = WeightTrackerStore.inchesToCm(34.0)
+        assertEquals(86.36, cm, 0.01)
+        assertEquals(34.0, WeightTrackerStore.cmToInches(cm), 0.01)
+
+        val whtr = WeightTrackerStore.computeWaistToHeightRatio(86.36, 175.0)
+        assertNotNull(whtr)
+        assertEquals(0.493, whtr!!, 0.005)
+
+        val snap = WeightTrackerSnapshot(
+            persons = listOf("Me"),
+            profiles = listOf(WeightPersonProfile(name = "Me", heightCm = 175.0)),
+            entries = listOf(
+                WeightEntry(id = "w1", personName = "Me", dateMillis = 1000L, weightKg = 86.0, waistCm = 91.44),
+                WeightEntry(id = "w2", personName = "Me", dateMillis = 2000L, weightKg = 84.5, waistCm = null)
+            )
+        )
+        val json = WeightTrackerStore.serializeSnapshotJson(snap)
+        val parsed = WeightTrackerStore.parseSnapshotJson(json)
+        assertNotNull(parsed)
+        assertEquals(2, parsed!!.entries.size)
+        val withWaist = parsed.entries.first { it.id == "w1" }
+        val withoutWaist = parsed.entries.first { it.id == "w2" }
+        assertEquals(91.44, withWaist.waistCm!!, 0.01)
+        assertEquals(null, withoutWaist.waistCm)
+    }
 }
