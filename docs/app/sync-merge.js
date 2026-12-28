@@ -72,12 +72,35 @@ export function saveBaseSnapshot(snapshotObj) {
   }
 }
 
+const MAX_FUTURE_CLOCK_SKEW_MS = 86_400_000; // 24 hours
+
+function clampClockTs(ts, nowMs = Date.now()) {
+  const n = Number(ts || 0);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n > nowMs + MAX_FUTURE_CLOCK_SKEW_MS ? nowMs : n;
+}
+
 function deepEqual(a, b) {
   if (a === b) return true;
   if (a == null || b == null) return a == null && b == null;
   if (typeof a !== typeof b) return false;
   if (typeof a !== 'object') return false;
-  return JSON.stringify(a) === JSON.stringify(b);
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+    if (!deepEqual(a[k], b[k])) return false;
+  }
+  return true;
 }
 
 function isEmptyVal(v) {
@@ -111,6 +134,14 @@ function vaultKey(o) {
 
 function weightEntryKey(e) {
   return String(e?.id || e?.dateMillis || '');
+}
+
+function profileNameKey(p) {
+  return String(p?.name || '').trim().toLowerCase() || String(p?.id || '');
+}
+
+function mileageEntryKey(e) {
+  return String(e?.id || `${e?.dateMillis || 0}_${e?.odometerKm || 0}`);
 }
 
 function debtPersonKey(p) {
@@ -148,10 +179,12 @@ function extractRecordMap(snap) {
       heightCm: snap.weightTracker.heightCm,
       targetKg: snap.weightTracker.targetKg
     });
-    addList('weightTracker.profiles', snap.weightTracker.profiles, (p) => String(p?.name || '').trim().toLowerCase() || String(p?.id || ''));
+    addList('weightTracker.profiles', snap.weightTracker.profiles, profileNameKey);
     addList('weightTracker.entries', snap.weightTracker.entries, weightEntryKey);
   }
   if (snap.mileage) {
+    addList('mileage.profiles', snap.mileage.profiles, profileNameKey);
+    addList('mileage.entries', snap.mileage.entries, mileageEntryKey);
     addList('mileage.vehicles', snap.mileage.vehicles, idKey);
     addList('mileage.logs', snap.mileage.logs, idKey);
   }
@@ -246,6 +279,40 @@ export function attachSyncMetadata(snapshotObj, nowMs = Date.now()) {
 /**
  * Field-level 3-way LWW-Map CRDT merge of a single record object.
  */
+function syncPaiseMirror(out, paiseKey, rupeesKey, baseObj, remoteObj, localObj, mergedFieldMap) {
+  const hasPaise = typeof out[paiseKey] === 'number' && Number.isFinite(out[paiseKey]);
+  const hasRupees =
+    Object.prototype.hasOwnProperty.call(out, rupeesKey) &&
+    typeof out[rupeesKey] === 'number' &&
+    Number.isFinite(out[rupeesKey]);
+  if (!hasPaise && !hasRupees) return;
+  if (hasPaise && !Object.prototype.hasOwnProperty.call(out, rupeesKey)) return;
+  if (hasRupees && !Object.prototype.hasOwnProperty.call(out, paiseKey)) return;
+
+  const paiseChanged = baseObj && Object.prototype.hasOwnProperty.call(baseObj, paiseKey)
+    ? !deepEqual(out[paiseKey], baseObj[paiseKey])
+    : !deepEqual(remoteObj?.[paiseKey], localObj?.[paiseKey]);
+  const rupeesChanged = baseObj && Object.prototype.hasOwnProperty.call(baseObj, rupeesKey)
+    ? !deepEqual(out[rupeesKey], baseObj[rupeesKey])
+    : !deepEqual(remoteObj?.[rupeesKey], localObj?.[rupeesKey]);
+
+  if (rupeesChanged && !paiseChanged) {
+    out[paiseKey] = Math.round(out[rupeesKey] * 100);
+    return;
+  }
+  if (paiseChanged && !rupeesChanged) {
+    out[rupeesKey] = Number((out[paiseKey] / 100).toFixed(2));
+    return;
+  }
+  const pTs = Number(mergedFieldMap[paiseKey] || 0);
+  const rTs = Number(mergedFieldMap[rupeesKey] || 0);
+  if (rTs > pTs && hasRupees) {
+    out[paiseKey] = Math.round(out[rupeesKey] * 100);
+  } else if (hasPaise) {
+    out[rupeesKey] = Number((out[paiseKey] / 100).toFixed(2));
+  }
+}
+
 export function mergeObjectFields(
   baseObj,
   remoteObj,
@@ -258,10 +325,11 @@ export function mergeObjectFields(
   if (!remoteObj) return localObj ? { ...localObj } : null;
   if (!localObj) return { ...remoteObj };
 
-  const recRemoteTs = Number(remoteObj.updatedAt || remoteObj.dateMillis || remoteTs || 0);
-  const recLocalTs = Number(localObj.updatedAt || localObj.dateMillis || localTs || 0);
-  const rFieldMap = clockCtx?.remoteClocks?.[clockCtx.recordKey] || {};
-  const lFieldMap = clockCtx?.localClocks?.[clockCtx.recordKey] || {};
+  const nowMs = clockCtx?.nowMs || Date.now();
+  const recRemoteTs = clampClockTs(remoteObj.updatedAt || remoteObj.dateMillis || remoteTs || 0, nowMs);
+  const recLocalTs = clampClockTs(localObj.updatedAt || localObj.dateMillis || localTs || 0, nowMs);
+  const rFieldMap = clockCtx?.remoteClocks?.[clockCtx.remoteRecordKey || clockCtx.recordKey] || {};
+  const lFieldMap = clockCtx?.localClocks?.[clockCtx.localRecordKey || clockCtx.recordKey] || {};
   const mergedFieldMap = {};
 
   const keys = new Set([...Object.keys(remoteObj), ...Object.keys(localObj)]);
@@ -270,12 +338,16 @@ export function mergeObjectFields(
   for (const k of keys) {
     const rVal = remoteObj[k];
     const lVal = localObj[k];
-    const rFieldTs = Number(rFieldMap[k] || recRemoteTs);
-    const lFieldTs = Number(lFieldMap[k] || recLocalTs);
+    const rClock = clampClockTs(rFieldMap[k], nowMs);
+    const lClock = clampClockTs(lFieldMap[k], nowMs);
+    // Conservative unstamped fallback: if one side has an explicit field clock (> 0),
+    // treat the unstamped side as 0 so exportedAt = now cannot overwrite an explicit edit.
+    const rFieldTs = rClock > 0 ? rClock : (lClock > 0 ? 0 : recRemoteTs);
+    const lFieldTs = lClock > 0 ? lClock : (rClock > 0 ? 0 : recLocalTs);
 
     if (deepEqual(rVal, lVal)) {
       out[k] = lVal;
-      const maxTs = Math.max(Number(rFieldMap[k] || 0), Number(lFieldMap[k] || 0));
+      const maxTs = Math.max(rClock, lClock);
       if (maxTs > 0) mergedFieldMap[k] = maxTs;
       continue;
     }
@@ -286,10 +358,12 @@ export function mergeObjectFields(
       const rChanged = !deepEqual(rVal, bVal);
       if (lChanged && !rChanged) {
         out[k] = lVal;
-        mergedFieldMap[k] = lFieldTs;
+        const ts = lClock > 0 ? lClock : recLocalTs;
+        if (ts > 0) mergedFieldMap[k] = ts;
       } else if (rChanged && !lChanged) {
         out[k] = rVal;
-        mergedFieldMap[k] = rFieldTs;
+        const ts = rClock > 0 ? rClock : recRemoteTs;
+        if (ts > 0) mergedFieldMap[k] = ts;
       } else {
         const picked = pickLatestField(
           rVal,
@@ -301,15 +375,23 @@ export function mergeObjectFields(
           preferLocalOnTie
         );
         out[k] = picked.val;
-        mergedFieldMap[k] = picked.ts;
+        if (picked.ts > 0) mergedFieldMap[k] = picked.ts;
       }
     } else {
-      if (isEmptyVal(rVal) && !isEmptyVal(lVal)) {
+      const rHasExplicitNewerEmpty = rVal === '' && rClock > 0 && rClock > lFieldTs;
+      const lHasExplicitNewerEmpty = lVal === '' && lClock > 0 && lClock > rFieldTs;
+      if (rHasExplicitNewerEmpty) {
+        out[k] = rVal;
+        mergedFieldMap[k] = rClock;
+      } else if (lHasExplicitNewerEmpty) {
         out[k] = lVal;
-        mergedFieldMap[k] = lFieldTs;
+        mergedFieldMap[k] = lClock;
+      } else if (isEmptyVal(rVal) && !isEmptyVal(lVal)) {
+        out[k] = lVal;
+        if (lFieldTs > 0) mergedFieldMap[k] = lFieldTs;
       } else if (isEmptyVal(lVal) && !isEmptyVal(rVal)) {
         out[k] = rVal;
-        mergedFieldMap[k] = rFieldTs;
+        if (rFieldTs > 0) mergedFieldMap[k] = rFieldTs;
       } else {
         const picked = pickLatestField(
           rVal,
@@ -321,7 +403,7 @@ export function mergeObjectFields(
           preferLocalOnTie
         );
         out[k] = picked.val;
-        mergedFieldMap[k] = picked.ts;
+        if (picked.ts > 0) mergedFieldMap[k] = picked.ts;
       }
     }
   }
@@ -330,30 +412,29 @@ export function mergeObjectFields(
     clockCtx.mergedClocks[clockCtx.recordKey] = mergedFieldMap;
   }
 
-  // Keep synced amount <-> amountPaise pairs consistent
-  if (typeof out.amountPaise === 'number' && Object.prototype.hasOwnProperty.call(out, 'amount')) {
-    out.amount = Number((out.amountPaise / 100).toFixed(2));
-  }
-  if (typeof out.initialBalancePaise === 'number' && Object.prototype.hasOwnProperty.call(out, 'initialBalance')) {
-    out.initialBalance = Number((out.initialBalancePaise / 100).toFixed(2));
-  }
-  if (typeof out.limitAmountPaise === 'number' && Object.prototype.hasOwnProperty.call(out, 'limitAmount')) {
-    out.limitAmount = Number((out.limitAmountPaise / 100).toFixed(2));
-  }
-  if (typeof out.targetAmountPaise === 'number' && Object.prototype.hasOwnProperty.call(out, 'targetAmount')) {
-    out.targetAmount = Number((out.targetAmountPaise / 100).toFixed(2));
-  }
-  if (typeof out.savedAmountPaise === 'number' && Object.prototype.hasOwnProperty.call(out, 'savedAmount')) {
-    out.savedAmount = Number((out.savedAmountPaise / 100).toFixed(2));
-  }
+  // Keep synced amount <-> amountPaise pairs consistent from whichever side changed or won
+  syncPaiseMirror(out, 'amountPaise', 'amount', baseObj, remoteObj, localObj, mergedFieldMap);
+  syncPaiseMirror(out, 'initialBalancePaise', 'initialBalance', baseObj, remoteObj, localObj, mergedFieldMap);
+  syncPaiseMirror(out, 'limitAmountPaise', 'limitAmount', baseObj, remoteObj, localObj, mergedFieldMap);
+  syncPaiseMirror(out, 'targetAmountPaise', 'targetAmount', baseObj, remoteObj, localObj, mergedFieldMap);
+  syncPaiseMirror(out, 'savedAmountPaise', 'savedAmount', baseObj, remoteObj, localObj, mergedFieldMap);
 
   return out;
 }
 
-function copySingleSideClock(sourceClocks, mergedClocks, recordKey, newKey = recordKey) {
-  if (sourceClocks?.[recordKey]) {
-    mergedClocks[newKey] = { ...sourceClocks[recordKey] };
+function copySingleSideClock(sourceClocks, mergedClocks, recordKey, newKey = recordKey, nowMs = 0) {
+  const src = sourceClocks?.[recordKey];
+  if (!src) return;
+  if (!nowMs) {
+    mergedClocks[newKey] = { ...src };
+    return;
   }
+  const copy = {};
+  for (const [k, v] of Object.entries(src)) {
+    const clamped = clampClockTs(v, nowMs);
+    if (clamped > 0) copy[k] = clamped;
+  }
+  if (Object.keys(copy).length > 0) mergedClocks[newKey] = copy;
 }
 
 /**
@@ -380,12 +461,12 @@ function mergeKeyedList(baseList, remoteList, localList, keyFn, remoteTs, localT
     } else if (lItem && !rItem) {
       if (!bItem) {
         merged.push({ ...lItem });
-        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey);
+        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey, recordKey, ctx.nowMs);
       }
     } else if (rItem && !lItem) {
       if (!bItem) {
         merged.push({ ...rItem });
-        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey);
+        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey, recordKey, ctx.nowMs);
       }
     }
   }
@@ -420,13 +501,35 @@ function mergeTransactions(baseList, remoteList, localList, remoteTs, localTs, p
   const allKeys = new Set([...rMap.keys(), ...lMap.keys()]);
   const localToRemote = new Map();
   const remoteToLocal = new Map();
+
+  // Round 1: pair local items (including bItem != null when same-ID remote is an unrelated record)
   for (const [lk, lItem] of lMap.entries()) {
     const bItem = bMap.get(lk) || null;
     const sameIdRemote = rMap.get(lk) || null;
-    if (bItem || (sameIdRemote && sameTxIdentity(sameIdRemote, lItem))) continue;
+    const sameIdMismatch = Boolean(sameIdRemote && !sameTxIdentity(sameIdRemote, lItem));
+    if (sameIdRemote && !sameIdMismatch) continue;
+    if (bItem && !sameIdMismatch) continue;
     for (const [rk, rItem] of rMap.entries()) {
       if (rk === lk || remoteToLocal.has(rk) || lMap.has(rk)) continue;
       if (sameTxIdentity(rItem, lItem)) {
+        localToRemote.set(lk, rk);
+        remoteToLocal.set(rk, lk);
+        break;
+      }
+    }
+  }
+
+  // Round 2: symmetric pairing when local re-indexed IDs (e.g. remote=[1,2:X], local=[1,2:Y,3:X])
+  for (const [rk, rItem] of rMap.entries()) {
+    if (remoteToLocal.has(rk)) continue;
+    const bItem = bMap.get(rk) || null;
+    const sameIdLocal = lMap.get(rk) || null;
+    const sameIdMismatch = Boolean(sameIdLocal && !sameTxIdentity(sameIdLocal, rItem));
+    if (sameIdLocal && !sameIdMismatch) continue;
+    if (bItem && !sameIdMismatch) continue;
+    for (const [lk, lItem] of lMap.entries()) {
+      if (lk === rk || localToRemote.has(lk) || rMap.has(lk)) continue;
+      if (sameTxIdentity(lItem, rItem)) {
         localToRemote.set(lk, rk);
         remoteToLocal.set(rk, lk);
         break;
@@ -444,19 +547,28 @@ function mergeTransactions(baseList, remoteList, localList, remoteTs, localTs, p
     if (remoteToLocal.has(k)) {
       const matchedLk = remoteToLocal.get(k);
       const matchedL = lMap.get(matchedLk);
+      const matchedB = bMap.get(matchedLk) || bItem || null;
+      const alignedBase = matchedB ? { ...matchedB, id: rItem.id } : null;
       merged.push(
-        mergeObjectFields(null, rItem, { ...matchedL, id: rItem.id }, remoteTs, localTs, preferLocalOnTie, {
+        mergeObjectFields(alignedBase, rItem, { ...matchedL, id: rItem.id }, remoteTs, localTs, preferLocalOnTie, {
           ...ctx,
-          recordKey
+          recordKey,
+          remoteRecordKey: recordKey,
+          localRecordKey: `transactions:${matchedLk}`
         })
       );
+      if (lItem && !localToRemote.has(k) && (!bItem || !sameTxIdentity(lItem, bItem))) {
+        maxId += 1;
+        merged.push({ ...lItem, id: maxId });
+        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey, `transactions:${maxId}`, ctx.nowMs);
+      }
       continue;
     }
 
     if (localToRemote.has(k)) {
-      if (rItem && !bItem) {
+      if (rItem && (!bItem || !sameTxIdentity(rItem, bItem))) {
         merged.push({ ...rItem });
-        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey);
+        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey, recordKey, ctx.nowMs);
       }
       continue;
     }
@@ -468,20 +580,20 @@ function mergeTransactions(baseList, remoteList, localList, remoteTs, localTs, p
         );
       } else {
         merged.push({ ...lItem });
-        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey);
+        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey, recordKey, ctx.nowMs);
         maxId += 1;
         merged.push({ ...rItem, id: maxId });
-        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey, `transactions:${maxId}`);
+        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey, `transactions:${maxId}`, ctx.nowMs);
       }
     } else if (lItem && !rItem) {
       if (!bItem) {
         merged.push({ ...lItem });
-        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey);
+        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, recordKey, recordKey, ctx.nowMs);
       }
     } else if (rItem && !lItem) {
       if (!bItem) {
         merged.push({ ...rItem });
-        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey);
+        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, recordKey, recordKey, ctx.nowMs);
       }
     }
   }
@@ -491,12 +603,26 @@ function mergeTransactions(baseList, remoteList, localList, remoteTs, localTs, p
 }
 
 /**
- * 3-way Debt Manager merge: people by normalized name, nested entries by UUID.
+ * 3-way Debt Manager merge: people by shared ID intersection (matching Android),
+ * falling back to normalized name; nested entries by UUID.
  */
 function mergeDebtManager(basePeople, remotePeople, localPeople, remoteTs, localTs, preferLocalOnTie, ctx) {
-  const bMap = new Map((basePeople || []).map((p) => [debtPersonKey(p), p]));
-  const rMap = new Map((remotePeople || []).map((p) => [debtPersonKey(p), p]));
-  const lMap = new Map((localPeople || []).map((p) => [debtPersonKey(p), p]));
+  const remoteIds = new Set(
+    (remotePeople || []).map((p) => String(p?.id ?? '').trim()).filter(Boolean)
+  );
+  const localIds = new Set(
+    (localPeople || []).map((p) => String(p?.id ?? '').trim()).filter(Boolean)
+  );
+  const sharedIds = new Set([...remoteIds].filter((id) => localIds.has(id)));
+  const normKey = (p) => {
+    const idVal = String(p?.id ?? '').trim();
+    if (idVal && sharedIds.has(idVal)) return `id:${idVal}`;
+    return debtPersonKey(p);
+  };
+
+  const bMap = new Map((basePeople || []).map((p) => [normKey(p), p]));
+  const rMap = new Map((remotePeople || []).map((p) => [normKey(p), p]));
+  const lMap = new Map((localPeople || []).map((p) => [normKey(p), p]));
 
   const allKeys = new Set([...rMap.keys(), ...lMap.keys()]);
   const merged = [];
@@ -520,6 +646,9 @@ function mergeDebtManager(basePeople, remotePeople, localPeople, remoteTs, local
       ).sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
 
       if (mergedEntries.length > 0) {
+        const remoteNameKey = `debtManager:${debtPersonKey(rP)}`;
+        const localNameKey = `debtManager:${debtPersonKey(lP)}`;
+        const recordKey = `debtManager:${k}`;
         const meta = mergeObjectFields(
           bP ? { ...bP, entries: undefined } : null,
           { ...rP, entries: undefined },
@@ -527,17 +656,23 @@ function mergeDebtManager(basePeople, remotePeople, localPeople, remoteTs, local
           remoteTs,
           localTs,
           preferLocalOnTie,
-          { ...ctx, recordKey: `debtManager:${k}` }
+          {
+            ...ctx,
+            recordKey,
+            remoteRecordKey: ctx.remoteClocks?.[recordKey] ? recordKey : remoteNameKey,
+            localRecordKey: ctx.localClocks?.[recordKey] ? recordKey : localNameKey
+          }
         );
         delete meta.entries;
         merged.push({ ...meta, entries: mergedEntries });
       }
     } else if (lP && !rP) {
+      const srcKey = `debtManager:${ctx.localClocks?.[`debtManager:${k}`] ? k : debtPersonKey(lP)}`;
       if (!bP) {
         merged.push({ ...lP, entries: [...(lP.entries || [])] });
-        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, `debtManager:${k}`);
+        copySingleSideClock(ctx.localClocks, ctx.mergedClocks, srcKey, `debtManager:${k}`, ctx.nowMs);
         for (const e of lP.entries || []) {
-          copySingleSideClock(ctx.localClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`);
+          copySingleSideClock(ctx.localClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`, `debtManager:${k}:entry:${e.id}`, ctx.nowMs);
         }
       } else {
         const bEntryIds = new Set((bP.entries || []).map((e) => String(e.id)));
@@ -545,16 +680,17 @@ function mergeDebtManager(basePeople, remotePeople, localPeople, remoteTs, local
         if (newLocalEntries.length > 0) {
           merged.push({ ...lP, entries: newLocalEntries });
           for (const e of newLocalEntries) {
-            copySingleSideClock(ctx.localClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`);
+            copySingleSideClock(ctx.localClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`, `debtManager:${k}:entry:${e.id}`, ctx.nowMs);
           }
         }
       }
     } else if (rP && !lP) {
+      const srcKey = `debtManager:${ctx.remoteClocks?.[`debtManager:${k}`] ? k : debtPersonKey(rP)}`;
       if (!bP) {
         merged.push({ ...rP, entries: [...(rP.entries || [])] });
-        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, `debtManager:${k}`);
+        copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, srcKey, `debtManager:${k}`, ctx.nowMs);
         for (const e of rP.entries || []) {
-          copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`);
+          copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`, `debtManager:${k}:entry:${e.id}`, ctx.nowMs);
         }
       } else {
         const bEntryIds = new Set((bP.entries || []).map((e) => String(e.id)));
@@ -562,7 +698,7 @@ function mergeDebtManager(basePeople, remotePeople, localPeople, remoteTs, local
         if (newRemoteEntries.length > 0) {
           merged.push({ ...rP, entries: newRemoteEntries });
           for (const e of newRemoteEntries) {
-            copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`);
+            copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, `debtManager:${k}:entry:${e.id}`, `debtManager:${k}:entry:${e.id}`, ctx.nowMs);
           }
         }
       }
@@ -576,12 +712,12 @@ function mergeDebtManager(basePeople, remotePeople, localPeople, remoteTs, local
  * Merges a full LedgeKit backup snapshot (remote + local + optional base) silently
  * using Per-Field LWW-Map CRDT clocks.
  */
-export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocalOnTie = true } = {}) {
+export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocalOnTie = true, nowMs = Date.now() } = {}) {
   if (!remoteRaw) return localRaw;
   if (!localRaw) return remoteRaw;
 
-  const remoteTs = Number(remoteRaw.exportedAt || 0);
-  const localTs = Number(localRaw.exportedAt || Date.now());
+  const remoteTs = clampClockTs(remoteRaw.exportedAt, nowMs);
+  const localTs = clampClockTs(localRaw.exportedAt || nowMs, nowMs);
   const base = baseRaw || null;
 
   const ctx = {
@@ -589,10 +725,10 @@ export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocal
     localClocks: localRaw.syncFieldClocks || loadFieldClocks() || {},
     mergedClocks: {},
     remoteDeviceId: String(remoteRaw.syncDeviceId || ''),
-    localDeviceId: String(localRaw.syncDeviceId || getOrCreateDeviceId())
+    localDeviceId: String(localRaw.syncDeviceId || getOrCreateDeviceId()),
+    nowMs
   };
 
-  const profileNameKey = (p) => String(p?.name || '').trim().toLowerCase() || String(p?.id || '');
   const bPersons = new Set((base?.weightTracker?.persons || []).filter(Boolean));
   const rPersons = new Set((remoteRaw.weightTracker?.persons || []).filter(Boolean));
   const lPersons = new Set((localRaw.weightTracker?.persons || []).filter(Boolean));
@@ -636,7 +772,6 @@ export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocal
     )
   };
 
-  const mileageEntryKey = (e) => String(e?.id || `${e?.dateMillis || 0}_${e?.odometerKm || 0}`);
   const mergedMileage = {
     profiles: mergeKeyedList(
       base?.mileage?.profiles || [],
@@ -713,7 +848,7 @@ export function mergeBackupSnapshots(baseRaw, remoteRaw, localRaw, { preferLocal
     app: 'LedgeKit',
     version: Math.max(Number(remoteRaw.version || 4), Number(localRaw.version || 4)),
     schemaVersion: Math.max(Number(remoteRaw.schemaVersion || 13), Number(localRaw.schemaVersion || 13)),
-    exportedAt: Math.max(remoteTs, localTs, Date.now()),
+    exportedAt: clampClockTs(Math.max(remoteTs, localTs, nowMs), nowMs),
     syncDeviceId: ctx.localDeviceId,
     syncFieldClocks: ctx.mergedClocks,
     wallets: mergeKeyedList(base?.wallets, remoteRaw.wallets, localRaw.wallets, idKey, remoteTs, localTs, preferLocalOnTie, 'wallets', ctx),

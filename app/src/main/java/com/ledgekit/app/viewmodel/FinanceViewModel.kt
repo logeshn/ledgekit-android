@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 
@@ -326,7 +327,8 @@ class FinanceViewModel(
                         dao.getVaultOrdersOnce().isNotEmpty() ||
                         DebtManagerStore.loadPeople(app).isNotEmpty() ||
                         RecurringBillsStore.loadBillsSuspend(app).isNotEmpty() ||
-                        SplitBillsStore.loadGroupsSuspend(app).isNotEmpty()
+                        SplitBillsStore.loadGroupsSuspend(app).isNotEmpty() ||
+                        hasSecondaryLocalData(localJson)
                     val finalJson = if (hasLocal) {
                         BackupSyncMerger.mergeBackupJson(baseJson, remoteJson, localJson, preferLocalOnTie = false)
                     } else {
@@ -1018,4 +1020,20 @@ class FinanceViewModel(
         val removedCount = orderVaultCoordinator.removeAllSyncedTransactions()
         onDone(removedCount)
     }
+}
+
+private fun hasSecondaryLocalData(localJson: String): Boolean {
+    val root = runCatching { JSONObject(localJson) }.getOrNull() ?: return false
+    val mileageObj = root.optJSONObject("mileage")
+    val hasMileage = (mileageObj?.optJSONArray("entries")?.length() ?: 0) > 0 ||
+        (mileageObj?.optJSONArray("vehicles")?.length() ?: 0) > 0 ||
+        (mileageObj?.optJSONArray("logs")?.length() ?: 0) > 0
+    val hasWeight = (root.optJSONObject("weightTracker")?.optJSONArray("entries")?.length() ?: 0) > 0
+    val khataObj = root.optJSONObject("businessKhataInventory")
+    val hasKhata = (khataObj?.optJSONArray("khataEntries")?.length() ?: 0) > 0 ||
+        (khataObj?.optJSONArray("inventoryItems")?.length() ?: 0) > 0
+    val hasOptionalModules = listOf("hub2027", "reserveLab", "gpsOdometer").any { key ->
+        (root.optJSONObject(key)?.length() ?: 0) > 0
+    }
+    return hasMileage || hasWeight || hasKhata || hasOptionalModules
 }

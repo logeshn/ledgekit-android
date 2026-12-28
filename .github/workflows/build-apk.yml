@@ -55,8 +55,8 @@ jobs:
       - name: Detekt Static Analysis
         run: ./gradlew :app:detekt --no-daemon
 
-      - name: Unit tests & JaCoCo Coverage Report
-        run: ./gradlew :app:jacocoTestDebugUnitTestReport --no-daemon
+      - name: Unit tests (Direct & Play) & JaCoCo Coverage Report
+        run: ./gradlew :app:jacocoTestDebugUnitTestReport :app:testPlayDebugUnitTest --no-daemon
 
       - name: Report JaCoCo Unit Test Coverage
         run: |
@@ -85,8 +85,8 @@ jobs:
           path: app/build/reports/jacoco/jacocoTestDebugUnitTestReport/
           if-no-files-found: ignore
 
-      - name: Lint (Direct Debug/Release & Play Release)
-        run: ./gradlew :app:lintDirectDebug :app:lintDirectRelease :app:lintPlayRelease --no-daemon
+      - name: Lint (Direct & Play Debug/Release)
+        run: ./gradlew :app:lintDirectDebug :app:lintDirectRelease :app:lintPlayDebug :app:lintPlayRelease --no-daemon
 
       - name: Build Direct Release APK & Play Release AAB
         env:
@@ -115,18 +115,22 @@ jobs:
             echo "- **DEX Method References:** \`${DEX_SUMMARY}\`"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Verify Play AAB excludes SwiggyAccessibilityService
+      - name: Verify Play AAB excludes SwiggyAccessibilityService and READ_SMS
         run: |
           AAB_FILE=$(ls app/build/outputs/bundle/playRelease/*.aab | head -n 1)
           if unzip -p "$AAB_FILE" base/manifest/AndroidManifest.xml | strings | grep -q "SwiggyAccessibilityService"; then
             echo "::error::Play AAB manifest unexpectedly references SwiggyAccessibilityService."
             exit 1
           fi
+          if unzip -p "$AAB_FILE" base/manifest/AndroidManifest.xml | strings | grep -q "android.permission.READ_SMS"; then
+            echo "::error::Play AAB manifest unexpectedly declares android.permission.READ_SMS."
+            exit 1
+          fi
           if unzip -p "$AAB_FILE" 'base/dex/*.dex' | strings | grep -q "SwiggyAccessibilityService"; then
             echo "::error::Play AAB DEX unexpectedly contains SwiggyAccessibilityService."
             exit 1
           fi
-          echo "Verified: Play AAB contains zero SwiggyAccessibilityService manifest or DEX entries."
+          echo "Verified: Play AAB contains zero SwiggyAccessibilityService manifest/DEX entries and no READ_SMS manifest permission."
 
       - name: Upload Release APK artifact (direct)
         uses: actions/upload-artifact@v7
@@ -163,6 +167,7 @@ jobs:
           path: |
             app/build/reports/lint-results-directDebug.html
             app/build/reports/lint-results-directRelease.html
+            app/build/reports/lint-results-playDebug.html
             app/build/reports/lint-results-playRelease.html
           if-no-files-found: ignore
 

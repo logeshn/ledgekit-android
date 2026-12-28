@@ -28,8 +28,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 276
-        versionName = "6.0.89"
+        versionCode = 277
+        versionName = "6.0.90"
         val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
             .orElse("https://logeshn.github.io/ledgekit-android/split.html")
             .get()
@@ -267,6 +267,11 @@ tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("jacocoTestDebugUni
 detekt {
     buildUponDefaultConfig = false
     config.setFrom(files("$rootDir/config/detekt/detekt.yml"))
-    source.setFrom(files("src/main/java", "src/direct/java"))
+    source.setFrom(
+        files(
+            listOf("src/main/java", "src/direct/java", "src/play/java")
+                .filter { file(it).isDirectory }
+        )
+    )
     parallel = true
 }
