@@ -272,4 +272,198 @@ class BackupSyncMergerTest {
         val afterRound2 = BackupSyncMerger.mergeBackupObjects(base, afterRound1, deviceB, preferLocalOnTie = false)
         assertEquals(2, afterRound2.getJSONArray("transactions").length())
     }
+
+    @Test
+    fun twoRoundCollisionWithExistingBaseDoesNotMergeUnrelatedOrDuplicate() {
+        val tx1 = JSONObject().apply {
+            put("id", 1L); put("type", "EXPENSE"); put("title", "Rent"); put("amountPaise", 100000L); put("dateMillis", 1000L)
+        }
+        val tx2X = JSONObject().apply {
+            put("id", 2L); put("type", "EXPENSE"); put("title", "Coffee X"); put("amountPaise", 15000L); put("dateMillis", 2000L)
+            put("note", "orig")
+        }
+        val tx2XEdited = JSONObject(tx2X.toString()).apply { put("note", "edited on A") }
+        val tx2Y = JSONObject().apply {
+            put("id", 2L); put("type", "EXPENSE"); put("title", "Bus Y"); put("amountPaise", 3000L); put("dateMillis", 2100L)
+        }
+        val tx3X = JSONObject(tx2X.toString()).apply { put("id", 3L) }
+
+        val base = JSONObject().apply {
+            put("exportedAt", 2000L)
+            put("transactions", JSONArray().put(tx1).put(tx2X))
+        }
+        val local = JSONObject().apply {
+            put("exportedAt", 2500L)
+            put("transactions", JSONArray().put(tx1).put(tx2XEdited))
+        }
+        val remote = JSONObject().apply {
+            put("exportedAt", 2600L)
+            put("transactions", JSONArray().put(tx1).put(tx2Y).put(tx3X))
+        }
+
+        val merged = BackupSyncMerger.mergeBackupObjects(base, remote, local, preferLocalOnTie = true, nowMs = 3000L)
+        val txs = merged.getJSONArray("transactions")
+        assertEquals(3, txs.length())
+        val byId = (0 until txs.length()).associate { txs.getJSONObject(it).getLong("id") to txs.getJSONObject(it) }
+        assertEquals(setOf(1L, 2L, 3L), byId.keys)
+        assertEquals("Rent", byId[1L]?.getString("title"))
+        assertEquals("Bus Y", byId[2L]?.getString("title"))
+        assertEquals(3000L, byId[2L]?.getLong("amountPaise"))
+        assertEquals("Coffee X", byId[3L]?.getString("title"))
+        assertEquals("edited on A", byId[3L]?.getString("note"))
+    }
+
+    @Test
+    fun explicitlyClockedRemoteBeatsUnstampedLocalWithNewerExportedAt() {
+        val base = JSONObject().apply {
+            put("exportedAt", 1000L)
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 10L); put("type", "EXPENSE"); put("title", "Original"); put("amountPaise", 5000L); put("dateMillis", 2000L)
+            }))
+        }
+        val remote = JSONObject().apply {
+            put("exportedAt", 2000L)
+            put("syncDeviceId", "web_1")
+            put("syncFieldClocks", JSONObject().put("transactions:10", JSONObject().put("title", 2000L)))
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 10L); put("type", "EXPENSE"); put("title", "Remote Clocked"); put("amountPaise", 5000L); put("dateMillis", 2000L)
+            }))
+        }
+        val local = JSONObject().apply {
+            put("exportedAt", 9000L)
+            put("syncDeviceId", "android_1")
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 10L); put("type", "EXPENSE"); put("title", "Local Unstamped"); put("amountPaise", 5000L); put("dateMillis", 2000L)
+            }))
+        }
+
+        val merged = BackupSyncMerger.mergeBackupObjects(base, remote, local, preferLocalOnTie = true, nowMs = 9500L)
+        assertEquals("Remote Clocked", merged.getJSONArray("transactions").getJSONObject(0).getString("title"))
+    }
+
+    @Test
+    fun clampsFutureSkewedTimestampsBeyond24HoursDownToNow() {
+        val nowMs = 1_700_000_000_000L
+        val farFuture = nowMs + 10L * 86_400_000L
+        val base = JSONObject().apply {
+            put("exportedAt", nowMs - 10_000L)
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 7L); put("title", "Base"); put("dateMillis", nowMs - 10_000L)
+            }))
+        }
+        val skewedRemote = JSONObject().apply {
+            put("exportedAt", farFuture)
+            put("syncDeviceId", "web_1")
+            put("syncFieldClocks", JSONObject().put("transactions:7", JSONObject().put("title", farFuture)))
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 7L); put("title", "Future Skew"); put("dateMillis", nowMs - 10_000L)
+            }))
+        }
+        val local = JSONObject().apply {
+            put("exportedAt", nowMs - 5_000L)
+            put("syncDeviceId", "android_1")
+            put("syncFieldClocks", JSONObject().put("transactions:7", JSONObject().put("title", nowMs - 5_000L)))
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 7L); put("title", "Local"); put("dateMillis", nowMs - 10_000L)
+            }))
+        }
+
+        val merged = BackupSyncMerger.mergeBackupObjects(base, skewedRemote, local, preferLocalOnTie = true, nowMs = nowMs)
+        assertEquals(nowMs, merged.getLong("exportedAt"))
+        val mergedTitleClock = merged.getJSONObject("syncFieldClocks").getJSONObject("transactions:7").getLong("title")
+        assertEquals(nowMs, mergedTitleClock)
+    }
+
+    @Test
+    fun reorderedObjectKeysDoNotBumpFieldClocksOrOverwriteSecondaryObjects() {
+        val prev = JSONObject().apply {
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 1L)
+                put("meta", JSONObject().put("a", 1).put("b", JSONObject().put("x", "hi").put("y", 2)))
+            }))
+        }
+        val nextReordered = JSONObject().apply {
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 1L)
+                put("meta", JSONObject().put("b", JSONObject().put("y", 2.0).put("x", "hi")).put("a", 1))
+            }))
+        }
+        val clocks = BackupSyncMerger.computeUpdatedFieldClocks(prev, nextReordered, JSONObject(), 5000L)
+        assertEquals(0, clocks.length())
+
+        val baseSec = JSONObject().put("k1", 1).put("k2", 2)
+        val remoteSecReordered = JSONObject().put("k2", 2).put("k1", 1)
+        val localSecUpdated = JSONObject().put("k1", 1).put("k2", 99)
+        val merged = BackupSyncMerger.mergeBackupObjects(
+            base = JSONObject().put("exportedAt", 1000L).put("hub2027", baseSec),
+            remote = JSONObject().put("exportedAt", 9000L).put("hub2027", remoteSecReordered),
+            local = JSONObject().put("exportedAt", 2000L).put("hub2027", localSecUpdated),
+            preferLocalOnTie = false,
+            nowMs = 9500L
+        )
+        assertEquals(99, merged.getJSONObject("hub2027").getInt("k2"))
+    }
+
+    @Test
+    fun syncPaiseMirrorUpdatesPaiseWhenOnlyAmountChanged() {
+        val base = JSONObject().apply {
+            put("exportedAt", 1000L)
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 15L)
+                put("title", "Snacks")
+                put("amountPaise", 10000L)
+                put("amount", 100.0)
+                put("dateMillis", 1000L)
+            }))
+        }
+        val remote = JSONObject().apply {
+            put("exportedAt", 2000L)
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 15L)
+                put("title", "Snacks")
+                put("amountPaise", 10000L)
+                put("amount", 250.5)
+                put("dateMillis", 1000L)
+            }))
+        }
+        val local = JSONObject(base.toString()).apply { put("exportedAt", 2100L) }
+
+        val merged = BackupSyncMerger.mergeBackupObjects(base, remote, local, preferLocalOnTie = true, nowMs = 3000L)
+        val tx = merged.getJSONArray("transactions").getJSONObject(0)
+        assertEquals(250.5, tx.getDouble("amount"), 0.001)
+        assertEquals(25050L, tx.getLong("amountPaise"))
+    }
+
+    @Test
+    fun emptyStringWithNewerExplicitClockClearsFieldWithoutBase() {
+        val remote = JSONObject().apply {
+            put("exportedAt", 5000L)
+            put("syncDeviceId", "web_1")
+            put("syncFieldClocks", JSONObject().put("transactions:20", JSONObject().put("note", 5000L)))
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 20L)
+                put("type", "EXPENSE")
+                put("title", "Tea")
+                put("amountPaise", 2000L)
+                put("note", "")
+                put("dateMillis", 1000L)
+            }))
+        }
+        val local = JSONObject().apply {
+            put("exportedAt", 2000L)
+            put("syncDeviceId", "android_1")
+            put("syncFieldClocks", JSONObject().put("transactions:20", JSONObject().put("note", 2000L)))
+            put("transactions", JSONArray().put(JSONObject().apply {
+                put("id", 20L)
+                put("type", "EXPENSE")
+                put("title", "Tea")
+                put("amountPaise", 2000L)
+                put("note", "Old note")
+                put("dateMillis", 1000L)
+            }))
+        }
+
+        val merged = BackupSyncMerger.mergeBackupObjects(null, remote, local, preferLocalOnTie = true, nowMs = 6000L)
+        assertEquals("", merged.getJSONArray("transactions").getJSONObject(0).getString("note"))
+    }
 }

@@ -111,16 +111,48 @@ async function connectAndPullDrive(clientIdInput) {
 }
 
 function applyRemoteBackupMerged(remoteObj, source = 'drive') {
-  const hasLocalData =
-    store.drive.dirty ||
-    (store.data.transactions && store.data.transactions.length > 0) ||
-    (store.data.debtManager && store.data.debtManager.length > 0);
+  const wasDirty = Boolean(store.drive.dirty);
+  const d = store.data || {};
+  const hasLocalData = Boolean(
+    wasDirty ||
+    (d.transactions && d.transactions.length > 0) ||
+    (d.wallets && d.wallets.length > 0) ||
+    (d.categories && d.categories.length > 0) ||
+    (d.budgets && d.budgets.length > 0) ||
+    (d.goals && d.goals.length > 0) ||
+    (d.associatedTitles && d.associatedTitles.length > 0) ||
+    (d.vaultOrders && d.vaultOrders.length > 0) ||
+    (d.recurringBills && d.recurringBills.length > 0) ||
+    (d.splitBills && d.splitBills.length > 0) ||
+    (d.debtManager && d.debtManager.length > 0) ||
+    (d.mileage && (
+      (d.mileage.vehicles && d.mileage.vehicles.length > 0) ||
+      (d.mileage.logs && d.mileage.logs.length > 0) ||
+      (d.mileage.profiles && d.mileage.profiles.length > 0) ||
+      (d.mileage.entries && d.mileage.entries.length > 0)
+    )) ||
+    (d.weightTracker && (
+      (d.weightTracker.entries && d.weightTracker.entries.length > 0) ||
+      (d.weightTracker.profiles && d.weightTracker.profiles.length > 0) ||
+      (d.weightTracker.persons && d.weightTracker.persons.length > 0)
+    )) ||
+    (d.businessKhataInventory && (
+      (d.businessKhataInventory.khataEntries && d.businessKhataInventory.khataEntries.length > 0) ||
+      (d.businessKhataInventory.inventoryItems && d.businessKhataInventory.inventoryItems.length > 0)
+    ))
+  );
   const base = loadBaseSnapshot();
   const localObj = attachSyncMetadata(JSON.parse(serializeBackupJson(store.data)));
   const merged = hasLocalData
     ? mergeBackupSnapshots(base, remoteObj, localObj, { preferLocalOnTie: false })
     : remoteObj;
   store.replaceData(merged, source);
+  if (wasDirty) {
+    // Do not clear dirty or advance base snapshot until merged local edits are actually pushed
+    store.drive.dirty = true;
+    store.notify();
+    return;
+  }
   const savedSnap = JSON.parse(serializeBackupJson(store.data));
   if (merged?.syncFieldClocks) savedSnap.syncFieldClocks = merged.syncFieldClocks;
   if (merged?.syncDeviceId) savedSnap.syncDeviceId = merged.syncDeviceId;

@@ -24,14 +24,21 @@ object BackupSyncMerger {
     private const val OBSERVED_SNAPSHOT_FILENAME = "ledgekit_drive_observed_snapshot.json"
     private const val FIELD_CLOCKS_FILENAME = "ledgekit_drive_field_clocks.json"
     private const val DEVICE_ID_FILENAME = "ledgekit_sync_device_id.txt"
+    private const val MAX_FUTURE_CLOCK_SKEW_MS = 86_400_000L
 
     private data class ClockContext(
         val remoteClocks: JSONObject,
         val localClocks: JSONObject,
         val mergedClocks: JSONObject,
         val remoteDeviceId: String,
-        val localDeviceId: String
+        val localDeviceId: String,
+        val nowMs: Long
     )
+
+    private fun clampClockTs(ts: Long, nowMs: Long): Long {
+        if (ts <= 0L) return 0L
+        return if (ts > nowMs + MAX_FUTURE_CLOCK_SKEW_MS) nowMs else ts
+    }
 
     private data class PickedValue(val value: Any?, val ts: Long)
 
@@ -237,17 +244,19 @@ object BackupSyncMerger {
         base: JSONObject?,
         remote: JSONObject,
         local: JSONObject,
-        preferLocalOnTie: Boolean = true
+        preferLocalOnTie: Boolean = true,
+        nowMs: Long = System.currentTimeMillis()
     ): JSONObject {
-        val remoteTs = remote.optLong("exportedAt", 0L)
-        val localTs = local.optLong("exportedAt", System.currentTimeMillis())
+        val remoteTs = clampClockTs(remote.optLong("exportedAt", 0L), nowMs)
+        val localTs = clampClockTs(local.optLong("exportedAt", nowMs), nowMs)
 
         val ctx = ClockContext(
             remoteClocks = remote.optJSONObject("syncFieldClocks") ?: JSONObject(),
             localClocks = local.optJSONObject("syncFieldClocks") ?: JSONObject(),
             mergedClocks = JSONObject(),
             remoteDeviceId = remote.optString("syncDeviceId", ""),
-            localDeviceId = local.optString("syncDeviceId", "")
+            localDeviceId = local.optString("syncDeviceId", ""),
+            nowMs = nowMs
         )
 
         val idKey: (JSONObject) -> String = { it.opt("id")?.toString().orEmpty() }
@@ -303,7 +312,7 @@ object BackupSyncMerger {
             put("app", "LedgeKit")
             put("version", max(remote.optInt("version", 4), local.optInt("version", 4)))
             put("schemaVersion", max(remote.optInt("schemaVersion", 13), local.optInt("schemaVersion", 13)))
-            put("exportedAt", max(max(remoteTs, localTs), System.currentTimeMillis()))
+            put("exportedAt", max(max(remoteTs, localTs), nowMs))
             if (ctx.localDeviceId.isNotBlank()) put("syncDeviceId", ctx.localDeviceId)
             put("wallets", mergeKeyedArray(base?.optJSONArray("wallets"), remote.optJSONArray("wallets"), local.optJSONArray("wallets"), idKey, remoteTs, localTs, preferLocalOnTie, "wallets", ctx))
             put("categories", mergeKeyedArray(base?.optJSONArray("categories"), remote.optJSONArray("categories"), local.optJSONArray("categories"), idKey, remoteTs, localTs, preferLocalOnTie, "categories", ctx))
@@ -413,7 +422,9 @@ object BackupSyncMerger {
             remoteTs, localTs, preferLocalOnTie, "weightTracker:meta", ctx
         )
         if (!meta.has("version")) meta.put("version", 2)
-        meta.put("updatedAt", max(max(rW?.optLong("updatedAt", 0L) ?: 0L, lW?.optLong("updatedAt", 0L) ?: 0L), System.currentTimeMillis()))
+        val rWtTs = clampClockTs(rW?.optLong("updatedAt", 0L) ?: 0L, ctx.nowMs)
+        val lWtTs = clampClockTs(lW?.optLong("updatedAt", 0L) ?: 0L, ctx.nowMs)
+        meta.put("updatedAt", max(max(rWtTs, lWtTs), ctx.nowMs))
         if (!meta.has("heightCm")) meta.put("heightCm", 172.0)
         if (!meta.has("targetKg")) meta.put("targetKg", 70.0)
         fun toPersonSet(arr: JSONArray?): LinkedHashSet<String> {
@@ -456,16 +467,17 @@ object BackupSyncMerger {
         localTs: Long,
         preferLocalOnTie: Boolean,
         recordKey: String,
-        ctx: ClockContext
+        ctx: ClockContext,
+        localRecordKey: String = recordKey
     ): JSONObject {
         if (remote == null && local == null) return JSONObject()
-        if (remote == null) return JSONObject(local!!.toString())
+        if (remote == null) return JSONObject(local.toString())
         if (local == null) return JSONObject(remote.toString())
 
-        val recRemoteTs = extractRecordTs(remote, remoteTs)
-        val recLocalTs = extractRecordTs(local, localTs)
+        val recRemoteTs = clampClockTs(extractRecordTs(remote, remoteTs), ctx.nowMs)
+        val recLocalTs = clampClockTs(extractRecordTs(local, localTs), ctx.nowMs)
         val rFieldMap = ctx.remoteClocks.optJSONObject(recordKey)
-        val lFieldMap = ctx.localClocks.optJSONObject(recordKey)
+        val lFieldMap = ctx.localClocks.optJSONObject(localRecordKey)
         val mergedFieldMap = JSONObject()
 
         val allKeys = linkedSetOf<String>()
@@ -476,10 +488,18 @@ object BackupSyncMerger {
         for (k in allKeys) {
             val rVal = if (remote.has(k)) remote.opt(k) else null
             val lVal = if (local.has(k)) local.opt(k) else null
-            val rClockTs = rFieldMap?.optLong(k, 0L) ?: 0L
-            val lClockTs = lFieldMap?.optLong(k, 0L) ?: 0L
-            val rFieldTs = if (rClockTs > 0L) rClockTs else recRemoteTs
-            val lFieldTs = if (lClockTs > 0L) lClockTs else recLocalTs
+            val rClockTs = clampClockTs(rFieldMap?.optLong(k, 0L) ?: 0L, ctx.nowMs)
+            val lClockTs = clampClockTs(lFieldMap?.optLong(k, 0L) ?: 0L, ctx.nowMs)
+            val rFieldTs = when {
+                rClockTs > 0L -> rClockTs
+                lClockTs > 0L -> 0L
+                else -> recRemoteTs
+            }
+            val lFieldTs = when {
+                lClockTs > 0L -> lClockTs
+                rClockTs > 0L -> 0L
+                else -> recLocalTs
+            }
 
             if (jsonValuesEqual(rVal, lVal)) {
                 if (lVal != null) out.put(k, lVal)
@@ -499,8 +519,20 @@ object BackupSyncMerger {
                 }
             } else {
                 when {
-                    isEmptyValue(rVal) && !isEmptyValue(lVal) -> PickedValue(lVal, lFieldTs)
-                    isEmptyValue(lVal) && !isEmptyValue(rVal) -> PickedValue(rVal, rFieldTs)
+                    isEmptyValue(rVal) && !isEmptyValue(lVal) -> {
+                        if (rVal is String && rVal.isEmpty() && rClockTs > 0L && rFieldTs > lFieldTs) {
+                            PickedValue(rVal, rFieldTs)
+                        } else {
+                            PickedValue(lVal, lFieldTs)
+                        }
+                    }
+                    isEmptyValue(lVal) && !isEmptyValue(rVal) -> {
+                        if (lVal is String && lVal.isEmpty() && lClockTs > 0L && lFieldTs > rFieldTs) {
+                            PickedValue(lVal, lFieldTs)
+                        } else {
+                            PickedValue(rVal, rFieldTs)
+                        }
+                    }
                     else -> pickLatestField(rVal, lVal, rFieldTs, lFieldTs, ctx, preferLocalOnTie)
                 }
             }
@@ -509,11 +541,11 @@ object BackupSyncMerger {
         }
 
         if (mergedFieldMap.length() > 0) ctx.mergedClocks.put(recordKey, mergedFieldMap)
-        syncPaiseMirror(out, "amountPaise", "amount")
-        syncPaiseMirror(out, "initialBalancePaise", "initialBalance")
-        syncPaiseMirror(out, "limitAmountPaise", "limitAmount")
-        syncPaiseMirror(out, "targetAmountPaise", "targetAmount")
-        syncPaiseMirror(out, "savedAmountPaise", "savedAmount")
+        syncPaiseMirror(out, base, mergedFieldMap, "amountPaise", "amount")
+        syncPaiseMirror(out, base, mergedFieldMap, "initialBalancePaise", "initialBalance")
+        syncPaiseMirror(out, base, mergedFieldMap, "limitAmountPaise", "limitAmount")
+        syncPaiseMirror(out, base, mergedFieldMap, "targetAmountPaise", "targetAmount")
+        syncPaiseMirror(out, base, mergedFieldMap, "savedAmountPaise", "savedAmount")
         return out
     }
 
@@ -598,9 +630,12 @@ object BackupSyncMerger {
         for ((lk, lItem) in lMap) {
             val bItem = bMap[lk]
             val sameIdRemote = rMap[lk]
-            if (bItem != null || (sameIdRemote != null && sameTxIdentity(sameIdRemote, lItem))) continue
+            if (sameIdRemote != null && sameTxIdentity(sameIdRemote, lItem)) continue
+            if (bItem != null && sameIdRemote == null) continue
+            val remoteCollidedWithBase = bItem != null && sameIdRemote != null && !sameTxIdentity(sameIdRemote, bItem)
             val matchEntry = rMap.entries.firstOrNull { (rk, rItem) ->
-                rk != lk && rk !in remoteToLocal && rk !in lMap && sameTxIdentity(rItem, lItem)
+                rk != lk && rk !in remoteToLocal && rk !in lMap &&
+                    (sameTxIdentity(rItem, lItem) || (remoteCollidedWithBase && bItem != null && sameTxIdentity(rItem, bItem)))
             }
             if (matchEntry != null) {
                 localToRemote[lk] = matchEntry.key
@@ -617,13 +652,21 @@ object BackupSyncMerger {
 
             val pairedLk = remoteToLocal[k]
             if (pairedLk != null && rItem != null) {
-                val pairedL = lMap[pairedLk]!!
-                val alignedLocal = JSONObject(pairedL.toString()).apply { put("id", rItem.optLong("id")) }
-                mergedList.add(mergeObjectFields(null, rItem, alignedLocal, remoteTs, localTs, preferLocalOnTie, rk, ctx))
-                continue
+                val pairedL = lMap[pairedLk]
+                if (pairedL != null) {
+                    val alignedLocal = JSONObject(pairedL.toString()).apply { put("id", rItem.optLong("id")) }
+                    val alignedBase = bMap[pairedLk]?.let { JSONObject(it.toString()).apply { put("id", rItem.optLong("id")) } }
+                    mergedList.add(
+                        mergeObjectFields(
+                            alignedBase, rItem, alignedLocal, remoteTs, localTs, preferLocalOnTie,
+                            rk, ctx, localRecordKey = "transactions:$pairedLk"
+                        )
+                    )
+                    continue
+                }
             }
             if (k in localToRemote) {
-                if (rItem != null && bItem == null) {
+                if (rItem != null && (bItem == null || (lItem != null && !sameTxIdentity(rItem, lItem)))) {
                     mergedList.add(JSONObject(rItem.toString()))
                     copySingleSideClock(ctx.remoteClocks, ctx.mergedClocks, rk)
                 }
@@ -826,17 +869,68 @@ object BackupSyncMerger {
         val aNull = a == null || a == JSONObject.NULL
         val bNull = b == null || b == JSONObject.NULL
         if (aNull || bNull) return aNull && bNull
-        if (a is Number && b is Number) return a.toDouble() == b.toDouble()
-        return a.toString() == b.toString()
+        return when {
+            a is Number && b is Number -> if (a is Long && b is Long) a == b else a.toDouble() == b.toDouble()
+            a is Boolean && b is Boolean -> a == b
+            a is String && b is String -> a == b
+            a is JSONObject && b is JSONObject -> jsonObjectsEqual(a, b)
+            a is JSONArray && b is JSONArray -> jsonArraysEqual(a, b)
+            else -> false
+        }
     }
 
-    private fun syncPaiseMirror(obj: JSONObject, paiseKey: String, rupeesKey: String) {
-        if (obj.has(paiseKey) && obj.has(rupeesKey)) {
-            val paise = obj.optLong(paiseKey, Long.MIN_VALUE)
-            if (paise != Long.MIN_VALUE) {
-                val rupees = (paise.toDouble() / 100.0 * 100.0).roundToLong() / 100.0
-                obj.put(rupeesKey, rupees)
-            }
+    private fun jsonObjectsEqual(a: JSONObject, b: JSONObject): Boolean {
+        if (a.length() != b.length()) return false
+        val keys = a.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            if (!b.has(k) || !jsonValuesEqual(a.opt(k), b.opt(k))) return false
+        }
+        return true
+    }
+
+    private fun jsonArraysEqual(a: JSONArray, b: JSONArray): Boolean {
+        if (a.length() != b.length()) return false
+        for (i in 0 until a.length()) {
+            if (!jsonValuesEqual(a.opt(i), b.opt(i))) return false
+        }
+        return true
+    }
+
+    private fun syncPaiseMirror(
+        obj: JSONObject,
+        base: JSONObject?,
+        mergedFieldMap: JSONObject,
+        paiseKey: String,
+        rupeesKey: String
+    ) {
+        if (!obj.has(paiseKey) || !obj.has(rupeesKey)) return
+        val paise = obj.optLong(paiseKey, Long.MIN_VALUE)
+        val rupeesRaw = obj.optDouble(rupeesKey, Double.NaN)
+        if (paise == Long.MIN_VALUE || rupeesRaw.isNaN()) return
+        val paiseFromRupees = (rupeesRaw * 100.0).roundToLong()
+        if (paiseFromRupees == paise) return
+
+        val paiseChanged = base != null && base.has(paiseKey) &&
+            !jsonValuesEqual(obj.opt(paiseKey), base.opt(paiseKey))
+        val rupeesChanged = base != null && base.has(rupeesKey) &&
+            !jsonValuesEqual(obj.opt(rupeesKey), base.opt(rupeesKey))
+
+        val useRupees = when {
+            rupeesChanged && !paiseChanged -> true
+            paiseChanged && !rupeesChanged -> false
+            else -> mergedFieldMap.optLong(rupeesKey, 0L) > mergedFieldMap.optLong(paiseKey, 0L)
+        }
+
+        if (useRupees) {
+            obj.put(paiseKey, paiseFromRupees)
+            val rTs = mergedFieldMap.optLong(rupeesKey, 0L)
+            if (rTs > 0L) mergedFieldMap.put(paiseKey, rTs)
+        } else {
+            val rupees = paise.toDouble() / 100.0
+            obj.put(rupeesKey, rupees)
+            val pTs = mergedFieldMap.optLong(paiseKey, 0L)
+            if (pTs > 0L) mergedFieldMap.put(rupeesKey, pTs)
         }
     }
 
@@ -867,14 +961,11 @@ object BackupSyncMerger {
         if (remoteObj == null && localObj == null) return null
         if (remoteObj == null) return JSONObject(localObj.toString())
         if (localObj == null) return JSONObject(remoteObj.toString())
-        val baseStr = baseObj?.toString()
-        val remoteStr = remoteObj.toString()
-        val localStr = localObj.toString()
-        if (remoteStr == localStr) return JSONObject(localStr)
-        if (baseStr != null && remoteStr == baseStr) return JSONObject(localStr)
-        if (baseStr != null && localStr == baseStr) return JSONObject(remoteStr)
+        if (jsonValuesEqual(remoteObj, localObj)) return JSONObject(localObj.toString())
+        if (baseObj != null && jsonValuesEqual(remoteObj, baseObj)) return JSONObject(localObj.toString())
+        if (baseObj != null && jsonValuesEqual(localObj, baseObj)) return JSONObject(remoteObj.toString())
         val pickLocal = localTs > remoteTs || (localTs == remoteTs && preferLocalOnTie)
-        return JSONObject(if (pickLocal) localStr else remoteStr)
+        return JSONObject((if (pickLocal) localObj else remoteObj).toString())
     }
 
 }

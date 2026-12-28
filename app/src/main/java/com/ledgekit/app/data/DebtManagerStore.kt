@@ -2,8 +2,11 @@ package com.ledgekit.app.data
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.util.Log
 import com.ledgekit.app.security.SecurePrefsHelper
 import java.io.File
+import java.security.MessageDigest
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -61,6 +64,7 @@ data class DebtGlobalTotals(
  * backed up seamlessly via BackupAndCsvManager without requiring any Room schema migration.
  */
 object DebtManagerStore {
+    private const val TAG = "DebtManagerStore"
     private const val PREFS_NAME = "ledgekit_debt_manager_v1"
     private const val KEY_PEOPLE_JSON = "debt_people_json"
 
@@ -115,9 +119,10 @@ object DebtManagerStore {
             linkedWalletId = linkedWalletId
         )
 
+        val cleanNameKey = normalizePersonKey(cleanName)
         val idx = current.indexOfFirst { p ->
             (existingPersonId != null && p.id == existingPersonId) ||
-                p.name.equals(cleanName, ignoreCase = true)
+                normalizePersonKey(p.name) == cleanNameKey
         }
 
         if (idx >= 0) {
@@ -352,7 +357,7 @@ object DebtManagerStore {
     fun exportJsonString(context: Context): String =
         serializePeopleJson(loadPeople(context))
 
-    fun importJsonString(context: Context, raw: String, replaceExisting: Boolean = false): Pair<List<DebtPerson>, Int> {
+    internal fun parseImportPayload(raw: String, replaceExisting: Boolean): List<DebtPerson> {
         val trimmed = raw.trim()
         require(trimmed.isNotEmpty()) { "Debt backup JSON is empty." }
         val parsedArray = if (trimmed.startsWith("{")) {
@@ -366,15 +371,48 @@ object DebtManagerStore {
         if (replaceExisting && parsedArray.length() > 0 && incoming.isEmpty()) {
             throw IllegalArgumentException("No valid debt records found; existing records were not overwritten.")
         }
+        return incoming
+    }
+
+    fun importJsonString(context: Context, raw: String, replaceExisting: Boolean = false): Pair<List<DebtPerson>, Int> {
+        val incoming = parseImportPayload(raw, replaceExisting)
         val merged = if (replaceExisting) incoming else mergePeople(loadPeople(context), incoming)
         val entryCount = incoming.sumOf { it.entries.size }
         return savePeople(context, merged) to entryCount
     }
 
+    internal fun normalizePersonKey(name: String): String =
+        name.trim().lowercase(Locale.ROOT)
+
+    internal fun dmV8PersonId(name: String, contactUuid: String = ""): String {
+        val seed = contactUuid.trim().takeIf { it.isNotBlank() }?.let { "contact:$it" }
+            ?: "name:${normalizePersonKey(name)}"
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(seed.toByteArray(Charsets.UTF_8))
+        val hex = digest.take(12).joinToString("") { "%02x".format(Locale.ROOT, it) }
+        return "dm8_person_$hex"
+    }
+
+    internal fun parseDmV8DebtorIsGave(rawDebtor: String?, debtUuid: String): Boolean {
+        return when (rawDebtor?.trim()) {
+            "0" -> true
+            "1" -> false
+            else -> {
+                Log.w(
+                    TAG,
+                    "Unexpected DM-v8 debtor value '${rawDebtor ?: "null"}' for debt '$debtUuid'; defaulting to BORROWED"
+                )
+                false
+            }
+        }
+    }
+
     fun importFromDmV8Sqlite(context: Context, dbFile: File, replaceExisting: Boolean = false): Pair<List<DebtPerson>, Int> {
         val db = SQLiteDatabase.openDatabase(dbFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY)
         val contactsMap = mutableMapOf<String, String>()
-        val peopleByName = linkedMapOf<String, MutableList<DebtEntry>>()
+        val peopleByKey = linkedMapOf<String, MutableList<DebtEntry>>()
+        val displayNameByKey = mutableMapOf<String, String>()
+        val contactUuidByKey = mutableMapOf<String, String>()
         val paymentsByDebt = mutableMapOf<String, MutableList<Triple<Long, Long, String>>>()
 
         db.use { sqlite ->
@@ -386,6 +424,8 @@ object DebtManagerStore {
                         if (cuuid.isNotBlank() && cname.isNotBlank()) contactsMap[cuuid] = cname
                     }
                 }
+            }.onFailure { err ->
+                Log.w(TAG, "Failed to read contacts table from DM-v8 database", err)
             }
             runCatching {
                 sqlite.rawQuery("SELECT debt_id_fk, amount, payment_date, description FROM payments", null).use { c ->
@@ -399,6 +439,8 @@ object DebtManagerStore {
                         }
                     }
                 }
+            }.onFailure { err ->
+                Log.w(TAG, "Failed to read payments table from DM-v8 database", err)
             }
             sqlite.rawQuery(
                 "SELECT uuid, contact_uuid, name, description, amount_owed, date_incurred, date_due, date_closed, debtor, settled FROM debts",
@@ -406,19 +448,24 @@ object DebtManagerStore {
             ).use { c ->
                 while (c.moveToNext()) {
                     val duuid = c.getString(0).orEmpty()
-                    val cuuid = c.getString(1).orEmpty()
+                    val cuuid = c.getString(1).orEmpty().trim()
                     val rawName = c.getString(2).orEmpty().trim()
                     val personName = contactsMap[cuuid]?.ifBlank { rawName } ?: rawName.ifBlank { "Unknown" }
+                    val personKey = normalizePersonKey(personName)
                     val desc = c.getString(3).orEmpty().trim()
                     val amtPaise = Money.toPaise(kotlin.math.abs(c.getString(4)?.toDoubleOrNull() ?: 0.0))
                     if (amtPaise <= 0L) continue
                     val dateIncurred = c.getString(5)?.toLongOrNull() ?: System.currentTimeMillis()
                     val dateDue = c.getString(6)?.toLongOrNull()
                     val dateClosed = c.getString(7)?.toLongOrNull()
-                    val isGave = c.getString(8)?.trim() == "0"
+                    val isGave = parseDmV8DebtorIsGave(c.getString(8), duuid)
                     val isSettled = c.getString(9)?.trim() == "1"
 
-                    val list = peopleByName.getOrPut(personName) { mutableListOf() }
+                    displayNameByKey.getOrPut(personKey) { personName }
+                    if (cuuid.isNotBlank() && !contactUuidByKey.containsKey(personKey)) {
+                        contactUuidByKey[personKey] = cuuid
+                    }
+                    val list = peopleByKey.getOrPut(personKey) { mutableListOf() }
                     list.add(
                         DebtEntry(
                             id = duuid.ifBlank { UUID.randomUUID().toString() },
@@ -459,10 +506,11 @@ object DebtManagerStore {
             }
         }
 
-        val imported = peopleByName.entries.mapIndexed { idx, (name, entries) ->
+        val imported = peopleByKey.entries.mapIndexed { idx, (key, entries) ->
+            val displayName = displayNameByKey[key] ?: key
             DebtPerson(
-                id = UUID.randomUUID().toString(),
-                name = name,
+                id = dmV8PersonId(name = displayName, contactUuid = contactUuidByKey[key].orEmpty()),
+                name = displayName,
                 phone = "",
                 fromContacts = false,
                 colorHex = AVATAR_COLORS[idx % AVATAR_COLORS.size],
@@ -476,9 +524,9 @@ object DebtManagerStore {
 
     internal fun mergePeople(existing: List<DebtPerson>, incoming: List<DebtPerson>): List<DebtPerson> {
         val byName = linkedMapOf<String, DebtPerson>()
-        for (p in existing) byName[p.name.lowercase()] = p
+        for (p in existing) byName[normalizePersonKey(p.name)] = p
         for (inc in incoming) {
-            val key = inc.name.lowercase()
+            val key = normalizePersonKey(inc.name)
             val cur = byName[key]
             if (cur == null) {
                 byName[key] = inc

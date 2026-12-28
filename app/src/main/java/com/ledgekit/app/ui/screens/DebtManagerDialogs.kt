@@ -64,6 +64,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -990,7 +991,7 @@ internal fun DebtSettlementSheet(
     var amountText by remember { mutableStateOf(defaultRupees) }
     var noteText by remember { mutableStateOf("") }
     var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var activePct by remember { mutableStateOf(100) }
+    var activePct by remember { mutableIntStateOf(100) }
     val isOweMe = stats.netPaise > 0L
 
     ModalBottomSheet(

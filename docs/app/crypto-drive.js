@@ -168,7 +168,7 @@ export async function fetchGoogleUserProfile(accessToken) {
   };
 }
 
-export async function findDriveBackupFile(accessToken) {
+export async function listDriveBackupFiles(accessToken) {
   const url =
     `https://www.googleapis.com/drive/v3/files?spaces=appDataFolder` +
     `&q=${encodeURIComponent(`name='${BACKUP_FILENAME}'`)}` +
@@ -179,7 +179,12 @@ export async function findDriveBackupFile(accessToken) {
   if (res.status === 401) throw new Error('Google session expired. Please reconnect Drive.');
   if (!res.ok) throw new Error(`Drive list failed (HTTP ${res.status})`);
   const data = await res.json();
-  return data.files && data.files.length > 0 ? data.files[0] : null;
+  return Array.isArray(data.files) ? data.files : [];
+}
+
+export async function findDriveBackupFile(accessToken) {
+  const files = await listDriveBackupFiles(accessToken);
+  return files.length > 0 ? files[0] : null;
 }
 
 export async function downloadDriveBackup(accessToken) {
@@ -246,7 +251,42 @@ export async function uploadDriveBackup(accessToken, payloadText, { expectedRevi
   );
   if (res.status === 401) throw new Error('Google session expired. Please reconnect Drive.');
   if (!res.ok) throw new Error(`Drive upload failed (HTTP ${res.status})`);
-  return await res.json();
+  const created = await res.json();
+
+  // Verify no simultaneous first upload created a duplicate backup file (N1 parity with Android)
+  let allFiles = null;
+  try {
+    allFiles = await listDriveBackupFiles(accessToken);
+  } catch {
+    // Ignore transient post-create list errors so an already-succeeded upload isn't reported as failed
+    return created;
+  }
+  if (allFiles.length > 1) {
+    // If another older canonical file exists (tie-break by id), best-effort delete only our duplicate
+    if (created?.id) {
+      const sorted = [...allFiles].sort((a, b) => {
+        const ta = a.modifiedTime ? Date.parse(a.modifiedTime) : Number.MAX_SAFE_INTEGER;
+        const tb = b.modifiedTime ? Date.parse(b.modifiedTime) : Number.MAX_SAFE_INTEGER;
+        if (ta !== tb) return ta - tb;
+        return String(a.id || '').localeCompare(String(b.id || ''));
+      });
+      const canonicalId = sorted[0]?.id;
+      if (canonicalId && canonicalId !== created.id) {
+        try {
+          await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(created.id)}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${accessToken}` }
+          });
+        } catch {
+          // Best-effort cleanup; caller will retry and merge
+        }
+      }
+    }
+    const err = new Error(`Concurrent first upload detected (${allFiles.length} files)`);
+    err.code = 'DRIVE_REVISION_CONFLICT';
+    throw err;
+  }
+  return created;
 }
 
 /* ---------------- Local Download Helpers ---------------- */

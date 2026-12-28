@@ -64,8 +64,6 @@ potential-bugs:
     active: true
   UnreachableCode:
     active: true
-  DuplicateCaseInWhenExpression:
-    active: true
   EqualsAlwaysReturnsTrueOrFalse:
     active: true
   EqualsWithHashCodeExist:

@@ -364,9 +364,10 @@ class LedgeKitStore {
     });
     const net = (totalGave - settledReceived) - (totalBorrowed - settledPaid);
     const remaining = Math.abs(net);
-    const principal = Math.max(totalGave, totalBorrowed);
-    const settled = Math.max(0, principal - remaining);
-    const pct = principal > 0 ? Math.min(100, Math.round((settled / principal) * 100)) : 100;
+    const netPrincipal = Math.abs(totalGave - totalBorrowed);
+    const principal = netPrincipal > 0 ? netPrincipal : Math.max(totalGave, totalBorrowed);
+    const settled = Math.min(principal, Math.max(0, principal - remaining));
+    const pct = principal > 0 ? Math.min(100, Math.floor((settled * 100) / principal)) : 100;
     return { totalGave, totalBorrowed, settledReceived, settledPaid, net, remaining, principal, settled, pct };
   }
 
