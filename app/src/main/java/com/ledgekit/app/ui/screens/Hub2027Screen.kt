@@ -32,13 +32,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,7 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -66,6 +67,7 @@ import com.ledgekit.app.ui.components.LedgeKitButtonShape
 import com.ledgekit.app.ui.components.LedgeKitButtonSize
 import com.ledgekit.app.ui.components.LedgeKitButtonType
 import com.ledgekit.app.ui.components.LedgeKitCard
+import com.ledgekit.app.ui.components.LedgeKitHeroTitle
 import com.ledgekit.app.ui.components.LedgeKitInputShape
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import com.ledgekit.app.ui.components.LedgeKitNestedTile
@@ -84,6 +86,8 @@ import java.util.Locale
 
 private const val DAYS_PER_WEEK = 7
 private const val TARGET_DAYS_2027 = 365
+private const val MAX_QUICK_SUGGESTIONS = 4
+private val QUICK_SEED_AMOUNTS = listOf(185, 240, 310, 425, 195, 275, 360, 520)
 
 @Composable
 fun Hub2027Screen(
@@ -181,24 +185,32 @@ fun Hub2027Screen(
         modifier = Modifier
             .fillMaxSize()
             .background(cs.background)
-            .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Hub2027TopBar(
-            hasUpiConfigured = targetUpiId.isNotBlank(),
-            onBack = onBack,
-            onOpenUpiSetup = { showUpiSetupDialog = true }
-        )
-
-        Hub2027TabRow(
-            selectedTab = selectedTab,
-            onSelectTab = { selectedTab = it }
-        )
+        // Pinned flat LedgeKit header surface with crisp 1dp divider so scrolled cards never clip abruptly
+        Surface(
+            color = cs.surfacePrimary,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.statusBarsPadding()) {
+                Hub2027TopBar(
+                    hasUpiConfigured = targetUpiId.isNotBlank(),
+                    onBack = onBack,
+                    onOpenUpiSetup = { showUpiSetupDialog = true }
+                )
+                Hub2027TabRow(
+                    selectedTab = selectedTab,
+                    onSelectTab = { selectedTab = it }
+                )
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(thickness = 1.dp, color = cs.borderPrimary)
+            }
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when (selectedTab) {
                 0 -> {
@@ -365,48 +377,62 @@ private fun Hub2027TopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = cs.textPrimary
-                )
+            Surface(
+                shape = RoundedCornerShape(LedgeKitRadius.R12),
+                color = cs.surfaceSecondary,
+                border = BorderStroke(1.dp, cs.borderPrimary),
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(LedgeKitRadius.R12))
+                    .clickable(onClick = onBack)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = cs.textPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
             Column {
-                Text(
+                LedgeKitHeroTitle(
                     text = "2027 Hub",
-                    style = LedgeKitTextStyles.Title2,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.textPrimary
+                    style = LedgeKitTextStyles.Title2
                 )
                 Text(
                     text = "Blind Vault · Resolutions · Reminders",
                     style = LedgeKitTextStyles.Micro,
-                    color = cs.textTertiary
+                    color = cs.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
         Surface(
             shape = CircleShape,
-            color = if (hasUpiConfigured) cs.surfacePrimarySubtle else cs.surfaceWarningSubtle,
-            border = BorderStroke(1.dp, if (hasUpiConfigured) cs.borderPrimary else cs.textWarning.copy(alpha = 0.35f)),
+            color = if (hasUpiConfigured) cs.surfaceSuccessSubtle else cs.surfaceWarningSubtle,
+            border = BorderStroke(
+                1.dp,
+                if (hasUpiConfigured) cs.borderSuccess.copy(alpha = 0.35f) else cs.borderWarning.copy(alpha = 0.35f)
+            ),
             modifier = Modifier
-                .padding(end = 8.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onOpenUpiSetup)
         ) {
             Text(
-                text = if (hasUpiConfigured) "UPI ID" else "Set UPI",
+                text = if (hasUpiConfigured) "UPI Ready" else "Set UPI",
                 style = LedgeKitTextStyles.ButtonXsm,
-                color = if (hasUpiConfigured) cs.actionPrimary else cs.textWarning,
+                color = if (hasUpiConfigured) cs.textSuccess else cs.textWarning,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             )
         }
@@ -421,28 +447,28 @@ private fun Hub2027TabRow(
     val cs = LedgeKitDesign.colors
     val tabs = listOf("Blind Vault", "2027 Goals", "Reminders")
     Surface(
-        shape = RoundedCornerShape(LedgeKitRadius.R16),
+        shape = RoundedCornerShape(LedgeKitRadius.R12),
         color = cs.surfaceSecondary,
         border = BorderStroke(1.dp, cs.borderPrimary),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .padding(horizontal = 16.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(4.dp),
+                .padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             tabs.forEachIndexed { idx, label ->
                 val active = selectedTab == idx
                 Surface(
-                    shape = RoundedCornerShape(LedgeKitRadius.R12),
+                    shape = RoundedCornerShape(LedgeKitRadius.R8),
                     color = if (active) cs.surfacePrimary else cs.surfaceSecondary,
                     border = if (active) BorderStroke(1.dp, cs.borderPrimary) else null,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(LedgeKitRadius.R12))
+                        .clip(RoundedCornerShape(LedgeKitRadius.R8))
                         .clickable { onSelectTab(idx) }
                 ) {
                     Box(
@@ -452,7 +478,7 @@ private fun Hub2027TabRow(
                         Text(
                             text = label,
                             style = LedgeKitTextStyles.Caption3,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             color = if (active) cs.actionPrimary else cs.textSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -471,6 +497,7 @@ private fun BlindVaultHeroCard(
     today: LocalDate,
     unlockMillis: Long
 ) {
+    val cs = LedgeKitDesign.colors
     val daysDone = remember(deposits) { Hub2027Store.computeDaysDoneInYear(deposits) }
     val streak = remember(deposits, today) { Hub2027Store.computeCurrentStreak(deposits, today) }
     val progress = remember(deposits) { Hub2027Store.yearProgressFraction(deposits) }
@@ -478,18 +505,10 @@ private fun BlindVaultHeroCard(
         Hub2027Store.getUnlockedTotalInrOrNull(deposits, System.currentTimeMillis(), unlockMillis)
     }
 
-    val heroBrush = Brush.linearGradient(
-        colors = listOf(CoreColors.Primary600, CoreColors.Primary800)
-    )
-
-    Surface(
-        shape = RoundedCornerShape(LedgeKitRadius.R16),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    // Flat 1dp-bordered LedgeKit hero card (zero background gradients)
+    LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier
-                .background(heroBrush)
-                .padding(16.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -497,34 +516,34 @@ private fun BlindVaultHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "BLIND SAVINGS VAULT",
-                    style = LedgeKitTextStyles.Micro,
-                    fontWeight = FontWeight.SemiBold,
-                    color = CoreColors.Grayscale00.copy(alpha = 0.8f)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = null,
+                        tint = cs.textSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "Blind Savings Vault",
+                        style = LedgeKitTextStyles.Caption3,
+                        fontWeight = FontWeight.Medium,
+                        color = cs.textSecondary
+                    )
+                }
                 Surface(
                     shape = CircleShape,
-                    color = CoreColors.Grayscale00.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, CoreColors.Grayscale00.copy(alpha = 0.24f))
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = null,
-                            tint = CoreColors.Grayscale00,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = if (unlockedTotal == null) "Unlocks Jan 1, 2028" else "Vault Unlocked",
-                            style = LedgeKitTextStyles.Micro,
-                            color = CoreColors.Grayscale00
-                        )
-                    }
+                    Text(
+                        text = if (unlockedTotal == null) "Unlocks Jan 1, 2028" else "Vault Unlocked",
+                        style = LedgeKitTextStyles.Micro,
+                        color = cs.textSecondary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
                 }
             }
 
@@ -533,44 +552,36 @@ private fun BlindVaultHeroCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
-                Column {
-                    Text(
-                        text = "Total collected",
-                        style = LedgeKitTextStyles.Caption5,
-                        color = CoreColors.Grayscale00.copy(alpha = 0.8f)
-                    )
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (unlockedTotal == null) "₹ ••••••" else "₹$unlockedTotal",
                         style = LedgeKitTextStyles.Heading4,
                         fontWeight = FontWeight.SemiBold,
-                        color = CoreColors.Grayscale00
+                        color = cs.textPrimary
                     )
                     Text(
                         text = if (unlockedTotal == null) {
                             "Hidden all year — zero peeking allowed"
                         } else {
-                            "2027 discipline unlocked!"
+                            "2027 discipline unlocked"
                         },
                         style = LedgeKitTextStyles.Micro,
-                        color = CoreColors.Grayscale00.copy(alpha = 0.78f)
+                        color = cs.textTertiary
                     )
                 }
                 Surface(
                     shape = CircleShape,
-                    color = if (depositedToday) {
-                        CoreColors.Green400.copy(alpha = 0.25f)
-                    } else {
-                        CoreColors.Yellow300.copy(alpha = 0.25f)
-                    },
+                    color = if (depositedToday) cs.surfaceSuccessSubtle else cs.surfaceWarningSubtle,
                     border = BorderStroke(
                         1.dp,
-                        if (depositedToday) CoreColors.Green300 else CoreColors.Yellow300
+                        if (depositedToday) cs.borderSuccess.copy(alpha = 0.35f) else cs.borderWarning.copy(alpha = 0.35f)
                     )
                 ) {
                     Text(
                         text = if (depositedToday) "Sealed Today" else "Today Pending",
-                        style = LedgeKitTextStyles.Caption3,
-                        color = CoreColors.Grayscale00,
+                        style = LedgeKitTextStyles.Micro,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (depositedToday) cs.textSuccess else cs.textWarning,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
@@ -581,19 +592,19 @@ private fun BlindVaultHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 VaultHeroMiniStat(
-                    label = "DAYS DONE",
+                    label = "Days done",
                     value = "$daysDone / $TARGET_DAYS_2027",
-                    sub = "${String.format(Locale.US, "%.1f", progress * 100f)}% of 2027",
+                    sub = "${String.format(Locale.US, "%.1f", progress * 100f)}% of year",
                     modifier = Modifier.weight(1f)
                 )
                 VaultHeroMiniStat(
-                    label = "STREAK",
+                    label = "Streak",
                     value = "$streak days",
                     sub = if (streak > 0) "Active run" else "Start today",
                     modifier = Modifier.weight(1f)
                 )
                 VaultHeroMiniStat(
-                    label = "UNIQUE RULE",
+                    label = "Unique rule",
                     value = "${deposits.size} locked",
                     sub = "No repeats",
                     modifier = Modifier.weight(1f)
@@ -601,9 +612,9 @@ private fun BlindVaultHeroCard(
             }
 
             LedgeKitProgressBar(
-                progress = progress.coerceAtLeast(0.02f),
-                color = CoreColors.Green300,
-                trackColor = CoreColors.Grayscale00.copy(alpha = 0.2f),
+                progress = if (daysDone > 0) progress.coerceAtLeast(0.03f) else 0f,
+                color = cs.actionPrimary,
+                trackColor = cs.surfaceSecondary,
                 height = 6.dp
             )
         }
@@ -617,28 +628,32 @@ private fun VaultHeroMiniStat(
     sub: String,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        shape = RoundedCornerShape(LedgeKitRadius.R12),
-        color = CoreColors.Grayscale00.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, CoreColors.Grayscale00.copy(alpha = 0.16f)),
+    val cs = LedgeKitDesign.colors
+    LedgeKitNestedTile(
+        parentRadius = LedgeKitRadius.R16,
+        parentGap = LedgeKitSpacing.S75,
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
             Text(
                 text = label,
                 style = LedgeKitTextStyles.MicroSm,
-                color = CoreColors.Grayscale00.copy(alpha = 0.78f)
+                color = cs.textTertiary
             )
             Text(
                 text = value,
                 style = LedgeKitTextStyles.Body4,
                 fontWeight = FontWeight.SemiBold,
-                color = CoreColors.Grayscale00
+                color = cs.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = sub,
                 style = LedgeKitTextStyles.MicroSm,
-                color = CoreColors.Grayscale00.copy(alpha = 0.78f)
+                color = cs.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -667,11 +682,15 @@ private fun VaultDailyDepositCard(
             emptyList()
         }
     }
+    val quickIdeas = remember(deposits) {
+        val used = deposits.mapTo(HashSet()) { it.amountInr }
+        QUICK_SEED_AMOUNTS.filter { it !in used }.take(MAX_QUICK_SUGGESTIONS)
+    }
 
     LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -688,19 +707,23 @@ private fun VaultDailyDepositCard(
                     Text(
                         text = "Enter a fresh amount not deposited on any prior day",
                         style = LedgeKitTextStyles.Micro,
-                        color = cs.textTertiary
+                        color = cs.textSecondary
                     )
                 }
                 Surface(
                     shape = CircleShape,
-                    color = if (depositedToday) cs.surfaceSuccessSubtle else cs.surfaceWarningSubtle
+                    color = if (depositedToday) cs.surfaceSuccessSubtle else cs.surfaceWarningSubtle,
+                    border = BorderStroke(
+                        1.dp,
+                        if (depositedToday) cs.borderSuccess.copy(alpha = 0.35f) else cs.borderWarning.copy(alpha = 0.35f)
+                    )
                 ) {
                     Text(
-                        text = if (depositedToday) "Completed" else "Mandatory",
+                        text = if (depositedToday) "Done" else "Mandatory",
                         style = LedgeKitTextStyles.Micro,
                         fontWeight = FontWeight.SemiBold,
                         color = if (depositedToday) cs.textSuccess else cs.textWarning,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -726,7 +749,7 @@ private fun VaultDailyDepositCard(
                         Text(
                             text = targetUpiId.ifBlank { "Not configured yet" },
                             style = LedgeKitTextStyles.Caption3,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Medium,
                             color = cs.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -738,7 +761,7 @@ private fun VaultDailyDepositCard(
                         colors = ledgeKitTextButtonColors()
                     ) {
                         Text(
-                            text = if (targetUpiId.isBlank()) "Set UPI" else "Change",
+                            text = if (targetUpiId.isBlank()) "Set UPI" else "Edit",
                             style = LedgeKitTextStyles.ButtonXsm
                         )
                     }
@@ -758,7 +781,7 @@ private fun VaultDailyDepositCard(
                 },
                 placeholder = {
                     Text(
-                        text = "e.g., 35, 72, 115",
+                        text = "e.g., 185, 240, 310",
                         style = LedgeKitTextStyles.Body6,
                         color = cs.textTertiary
                     )
@@ -778,92 +801,21 @@ private fun VaultDailyDepositCard(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            if (duplicateRecord != null && parsedAmount != null) {
-                Surface(
-                    shape = RoundedCornerShape(LedgeKitRadius.R12),
-                    color = cs.surfaceErrorSubtle,
-                    border = BorderStroke(1.dp, cs.borderError.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = cs.textError,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = "₹$parsedAmount was already deposited on ${Hub2027Store.formatDayKeyForDisplay(duplicateRecord.dayKey)}!",
-                                style = LedgeKitTextStyles.Caption3,
-                                fontWeight = FontWeight.SemiBold,
-                                color = cs.textError
-                            )
-                        }
-                        Text(
-                            text = "Every day must be a different number. Try one of these unused amounts:",
-                            style = LedgeKitTextStyles.Micro,
-                            color = cs.textPrimary
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            suggestions.forEach { suggested ->
-                                Surface(
-                                    shape = CircleShape,
-                                    color = cs.surfacePrimary,
-                                    border = BorderStroke(1.dp, cs.borderPrimary),
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .clickable { onAmountChange(suggested.toString()) }
-                                ) {
-                                    Text(
-                                        text = "Use ₹$suggested",
-                                        style = LedgeKitTextStyles.ButtonXsm,
-                                        color = cs.actionPrimary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (!depositedToday && parsedAmount != null && parsedAmount > 0) {
-                Surface(
-                    shape = RoundedCornerShape(LedgeKitRadius.R12),
-                    color = cs.surfaceSuccessSubtle,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = cs.textSuccess,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "₹$parsedAmount is unique & ready to transfer",
-                            style = LedgeKitTextStyles.Caption3,
-                            color = cs.textSuccess
-                        )
-                    }
-                }
-            }
+            VaultDepositFeedbackSection(
+                depositedToday = depositedToday,
+                parsedAmount = parsedAmount,
+                duplicateRecord = duplicateRecord,
+                suggestions = suggestions,
+                quickIdeas = quickIdeas,
+                onSelectAmount = { onAmountChange(it.toString()) }
+            )
 
             val canPay = !depositedToday && parsedAmount != null && parsedAmount > 0 && duplicateRecord == null
             LedgeKitButton(
                 text = when {
-                    depositedToday -> "Today's deposit is sealed ✓"
-                    duplicateRecord != null -> "Amount already used — try another"
-                    canPay -> "Pay ₹$parsedAmount via UPI →"
+                    depositedToday -> "Today's Vault Deposit Sealed ✓"
+                    duplicateRecord != null -> "Amount already used — pick another"
+                    canPay -> "Pay ₹$parsedAmount via UPI & Seal Day"
                     else -> "Enter a unique amount to pay via UPI"
                 },
                 onClick = { if (parsedAmount != null) onStartUpiTransfer(parsedAmount) },
@@ -877,12 +829,134 @@ private fun VaultDailyDepositCard(
 }
 
 @Composable
+private fun VaultDepositFeedbackSection(
+    depositedToday: Boolean,
+    parsedAmount: Int?,
+    duplicateRecord: VaultDepositRecord?,
+    suggestions: List<Int>,
+    quickIdeas: List<Int>,
+    onSelectAmount: (Int) -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    if (duplicateRecord != null && parsedAmount != null) {
+        Surface(
+            shape = RoundedCornerShape(LedgeKitRadius.R12),
+            color = cs.surfaceErrorSubtle,
+            border = BorderStroke(1.dp, cs.borderError.copy(alpha = 0.4f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = cs.textError,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "₹$parsedAmount was already deposited on ${Hub2027Store.formatDayKeyForDisplay(duplicateRecord.dayKey)}",
+                        style = LedgeKitTextStyles.Caption3,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.textError
+                    )
+                }
+                Text(
+                    text = "Every day must be a different number. Try one of these unused amounts:",
+                    style = LedgeKitTextStyles.Micro,
+                    color = cs.textPrimary
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    suggestions.forEach { suggested ->
+                        Surface(
+                            shape = CircleShape,
+                            color = cs.surfacePrimary,
+                            border = BorderStroke(1.dp, cs.borderPrimary),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { onSelectAmount(suggested) }
+                        ) {
+                            Text(
+                                text = "Use ₹$suggested",
+                                style = LedgeKitTextStyles.ButtonXsm,
+                                color = cs.actionPrimary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    } else if (!depositedToday && parsedAmount != null && parsedAmount > 0) {
+        Surface(
+            shape = RoundedCornerShape(LedgeKitRadius.R12),
+            color = cs.surfaceSuccessSubtle,
+            border = BorderStroke(1.dp, cs.borderSuccess.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = cs.textSuccess,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(
+                    text = "₹$parsedAmount is unused and ready to seal",
+                    style = LedgeKitTextStyles.Caption3,
+                    color = cs.textSuccess
+                )
+            }
+        }
+    } else if (!depositedToday && quickIdeas.isNotEmpty()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "Unused:",
+                style = LedgeKitTextStyles.MicroSm,
+                color = cs.textTertiary
+            )
+            quickIdeas.forEach { amt ->
+                Surface(
+                    shape = CircleShape,
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onSelectAmount(amt) }
+                ) {
+                    Text(
+                        text = "₹$amt",
+                        style = LedgeKitTextStyles.Micro,
+                        fontWeight = FontWeight.Medium,
+                        color = cs.textPrimary,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun BlindConsistencyCalendarCard(
     today: LocalDate,
     deposits: List<VaultDepositRecord>
 ) {
     val cs = LedgeKitDesign.colors
-    val ym = remember(today) { YearMonth.from(today) }
+    var ym by remember(today) { mutableStateOf(YearMonth.from(today)) }
     val doneKeys = remember(deposits) { deposits.mapTo(HashSet()) { it.dayKey } }
     val monthDoneCount = remember(ym, doneKeys) {
         (1..ym.lengthOfMonth()).count { d ->
@@ -904,7 +978,7 @@ private fun BlindConsistencyCalendarCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = monthTitle,
                         style = LedgeKitTextStyles.Body4,
@@ -917,12 +991,34 @@ private fun BlindConsistencyCalendarCard(
                         color = cs.textTertiary
                     )
                 }
-                Text(
-                    text = "$monthDoneCount done",
-                    style = LedgeKitTextStyles.Caption3,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.textSuccess
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.surfaceSuccessSubtle,
+                        border = BorderStroke(1.dp, cs.borderSuccess.copy(alpha = 0.35f))
+                    ) {
+                        Text(
+                            text = "$monthDoneCount done",
+                            style = LedgeKitTextStyles.MicroSm,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.textSuccess,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    CalendarMonthNavButton(
+                        icon = Icons.Default.ChevronLeft,
+                        contentDescription = "Previous month",
+                        onClick = { ym = ym.minusMonths(1) }
+                    )
+                    CalendarMonthNavButton(
+                        icon = Icons.Default.ChevronRight,
+                        contentDescription = "Next month",
+                        onClick = { ym = ym.plusMonths(1) }
+                    )
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -959,7 +1055,11 @@ private fun BlindConsistencyCalendarCard(
                                         isToday -> cs.surfacePrimarySubtle
                                         else -> cs.surfaceSecondary
                                     },
-                                    border = if (isToday) BorderStroke(1.5.dp, cs.actionPrimary) else null,
+                                    border = when {
+                                        isToday -> BorderStroke(1.5.dp, cs.actionPrimary)
+                                        isDone -> BorderStroke(1.dp, cs.borderSuccess.copy(alpha = 0.35f))
+                                        else -> BorderStroke(1.dp, cs.borderPrimary)
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(32.dp)
@@ -968,10 +1068,11 @@ private fun BlindConsistencyCalendarCard(
                                         Text(
                                             text = if (isDone) "✓" else "$dayNum",
                                             style = LedgeKitTextStyles.Caption3,
+                                            fontWeight = if (isDone || isToday) FontWeight.SemiBold else FontWeight.Normal,
                                             color = when {
                                                 isDone -> cs.textSuccess
                                                 isToday -> cs.actionPrimary
-                                                else -> cs.textTertiary
+                                                else -> cs.textSecondary
                                             }
                                         )
                                     }
@@ -983,6 +1084,33 @@ private fun BlindConsistencyCalendarCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CalendarMonthNavButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(LedgeKitRadius.R8),
+        color = cs.surfaceSecondary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = Modifier
+            .size(26.dp)
+            .clip(RoundedCornerShape(LedgeKitRadius.R8))
+            .clickable(onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = cs.textPrimary,
+                modifier = Modifier.size(16.dp)
+            )
         }
     }
 }

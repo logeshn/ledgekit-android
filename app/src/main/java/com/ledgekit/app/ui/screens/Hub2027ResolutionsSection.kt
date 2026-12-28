@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -32,7 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -51,6 +54,25 @@ import com.ledgekit.app.ui.theme.CoreColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitRadius
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
+import java.util.Locale
+
+private val COLOR_FINANCE_TEAL = Color(0xFF0F766E)
+private val COLOR_PROJECTS_VIOLET = Color(0xFF7C3AED)
+private val COLOR_LIFE_ROSE = Color(0xFFDB2777)
+private val COLOR_FAMILY_ORANGE = Color(0xFFEA580C)
+
+private fun categoryAccentColor(category: String): Color {
+    return when (category.trim().lowercase(Locale.US)) {
+        "health" -> CoreColors.Green600
+        "career" -> CoreColors.Primary500
+        "business" -> CoreColors.Yellow700
+        "finance" -> COLOR_FINANCE_TEAL
+        "personal projects", "projects" -> COLOR_PROJECTS_VIOLET
+        "life" -> COLOR_LIFE_ROSE
+        "relationships", "family" -> COLOR_FAMILY_ORANGE
+        else -> CoreColors.Primary500
+    }
+}
 
 @Composable
 internal fun Hub2027ResolutionsSection(
@@ -76,17 +98,13 @@ internal fun Hub2027ResolutionsSection(
     val hasAnyPlan = resolutions.isNotEmpty() || scorecard.isNotEmpty() || personalRules.isNotEmpty()
     val completedScoreCount = remember(scorecard) { scorecard.count { it.completed } }
     val scoreProgress = if (scorecard.isEmpty()) 0f else completedScoreCount.toFloat() / scorecard.size.toFloat()
+    val scorePct = (scoreProgress * 100f).toInt()
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // 1. Motto Hero Banner + Quick Import/Export Bar
-        Surface(
-            shape = RoundedCornerShape(LedgeKitRadius.R16),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 1. Flat LedgeKit Motto & JSON Toolbar Card (zero blue gradient box)
+        LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
             Column(
-                modifier = Modifier
-                    .background(Brush.linearGradient(listOf(CoreColors.Primary600, CoreColors.Primary800)))
-                    .padding(16.dp),
+                modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
@@ -94,70 +112,60 @@ internal fun Hub2027ResolutionsSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = motto.badge,
-                        style = LedgeKitTextStyles.Micro,
-                        fontWeight = FontWeight.SemiBold,
-                        color = CoreColors.Grayscale00.copy(alpha = 0.82f)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            shape = CircleShape,
-                            color = CoreColors.Grayscale00.copy(alpha = 0.16f),
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable(onClick = onImportJsonFile)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.UploadFile,
-                                    contentDescription = "Import JSON",
-                                    tint = CoreColors.Grayscale00,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Text(
-                                    text = "Import JSON",
-                                    style = LedgeKitTextStyles.Micro,
-                                    color = CoreColors.Grayscale00
-                                )
-                            }
-                        }
-                        if (hasAnyPlan) {
-                            Surface(
-                                shape = CircleShape,
-                                color = CoreColors.Grayscale00.copy(alpha = 0.16f),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .clickable(onClick = onExportJsonFile)
-                            ) {
-                                Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
-                                    Icon(
-                                        imageVector = Icons.Default.Download,
-                                        contentDescription = "Export JSON",
-                                        tint = CoreColors.Grayscale00,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                }
-                            }
-                        }
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.surfacePrimarySubtle,
+                        border = BorderStroke(1.dp, cs.borderPrimary)
+                    ) {
+                        Text(
+                            text = motto.badge.ifBlank { "2027 Execution Plan" },
+                            style = LedgeKitTextStyles.Micro,
+                            fontWeight = FontWeight.Medium,
+                            color = cs.actionPrimary,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        )
+                    }
+                    if (scorecard.isNotEmpty()) {
+                        Text(
+                            text = "$scorePct% scorecard",
+                            style = LedgeKitTextStyles.Micro,
+                            color = cs.textTertiary
+                        )
                     }
                 }
                 Text(
                     text = motto.headline,
                     style = LedgeKitTextStyles.Title3,
                     fontWeight = FontWeight.SemiBold,
-                    color = CoreColors.Grayscale00
+                    color = cs.textPrimary
                 )
                 if (motto.subtitle.isNotBlank()) {
                     Text(
                         text = motto.subtitle,
                         style = LedgeKitTextStyles.Caption5,
-                        color = CoreColors.Grayscale00.copy(alpha = 0.86f)
+                        color = cs.textSecondary
                     )
+                }
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LedgeKitButton(
+                        text = "Import JSON",
+                        onClick = onImportJsonFile,
+                        type = LedgeKitButtonType.Secondary,
+                        size = LedgeKitButtonSize.Xsm,
+                        leadingIcon = Icons.Default.UploadFile
+                    )
+                    if (hasAnyPlan) {
+                        LedgeKitButton(
+                            text = "Export JSON",
+                            onClick = onExportJsonFile,
+                            type = LedgeKitButtonType.Secondary,
+                            size = LedgeKitButtonSize.Xsm,
+                            leadingIcon = Icons.Default.Download
+                        )
+                    }
                 }
             }
         }
@@ -170,7 +178,7 @@ internal fun Hub2027ResolutionsSection(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "No 2027 goals loaded yet",
+                        text = "Your 2027 plan starts clean",
                         style = LedgeKitTextStyles.Body4,
                         fontWeight = FontWeight.SemiBold,
                         color = cs.textPrimary
@@ -233,20 +241,20 @@ internal fun Hub2027ResolutionsSection(
                             Text(
                                 text = "$completedScoreCount / ${scorecard.size} completed",
                                 style = LedgeKitTextStyles.Micro,
-                                color = cs.textSuccess
+                                color = cs.textSecondary
                             )
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(LedgeKitRadius.R8),
                                 color = cs.surfacePrimarySubtle,
                                 border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(LedgeKitRadius.R8))
                                     .clickable { showAddGoalDialog = true }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
@@ -264,11 +272,11 @@ internal fun Hub2027ResolutionsSection(
                                 }
                             }
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(LedgeKitRadius.R8),
                                 color = cs.surfaceSecondary,
                                 border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier
-                                    .clip(CircleShape)
+                                    .clip(RoundedCornerShape(LedgeKitRadius.R8))
                                     .clickable { showResetConfirm = true }
                             ) {
                                 Box(modifier = Modifier.padding(6.dp)) {
@@ -276,7 +284,7 @@ internal fun Hub2027ResolutionsSection(
                                         imageVector = Icons.Default.Refresh,
                                         contentDescription = "Reset tracker",
                                         tint = cs.textSecondary,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
@@ -285,7 +293,7 @@ internal fun Hub2027ResolutionsSection(
 
                     LedgeKitProgressBar(
                         progress = scoreProgress,
-                        color = cs.textSuccess,
+                        color = if (completedScoreCount == scorecard.size) cs.textSuccess else cs.actionPrimary,
                         trackColor = cs.surfaceSecondary,
                         height = 6.dp
                     )
@@ -328,7 +336,7 @@ internal fun Hub2027ResolutionsSection(
             LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
                         text = "Personal Rules",
@@ -338,12 +346,13 @@ internal fun Hub2027ResolutionsSection(
                     )
                     personalRules.forEachIndexed { idx, rule ->
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.Top
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = RoundedCornerShape(LedgeKitRadius.R8),
                                 color = cs.surfacePrimarySubtle,
+                                border = BorderStroke(1.dp, cs.borderPrimary),
                                 modifier = Modifier.size(22.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -361,6 +370,9 @@ internal fun Hub2027ResolutionsSection(
                                 color = cs.textSecondary,
                                 modifier = Modifier.weight(1f)
                             )
+                        }
+                        if (idx < personalRules.lastIndex) {
+                            HorizontalDivider(thickness = 1.dp, color = cs.borderPrimary)
                         }
                     }
                 }
@@ -438,10 +450,14 @@ private fun ScorecardRow(
     onToggle: () -> Unit
 ) {
     val cs = LedgeKitDesign.colors
+    val dotColor = remember(item.category) { categoryAccentColor(item.category) }
     Surface(
         shape = RoundedCornerShape(LedgeKitRadius.R12),
         color = if (item.completed) cs.surfaceSuccessSubtle else cs.surfaceSecondary,
-        border = BorderStroke(1.dp, if (item.completed) cs.textSuccess.copy(alpha = 0.25f) else cs.borderPrimary),
+        border = BorderStroke(
+            1.dp,
+            if (item.completed) cs.borderSuccess.copy(alpha = 0.35f) else cs.borderPrimary
+        ),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(LedgeKitRadius.R12))
@@ -457,7 +473,7 @@ private fun ScorecardRow(
             Surface(
                 shape = CircleShape,
                 color = if (item.completed) cs.textSuccess else cs.surfacePrimary,
-                border = BorderStroke(1.dp, if (item.completed) cs.textSuccess else cs.borderPrimary),
+                border = BorderStroke(1.5.dp, if (item.completed) cs.textSuccess else cs.borderPrimary),
                 modifier = Modifier.size(20.dp)
             ) {
                 if (item.completed) {
@@ -476,14 +492,26 @@ private fun ScorecardRow(
                     text = item.title,
                     style = LedgeKitTextStyles.Caption3,
                     fontWeight = FontWeight.Medium,
-                    color = if (item.completed) cs.textSuccess else cs.textPrimary,
+                    color = if (item.completed) cs.textSecondary else cs.textPrimary,
                     textDecoration = if (item.completed) TextDecoration.LineThrough else TextDecoration.None
                 )
-                Text(
-                    text = item.category,
-                    style = LedgeKitTextStyles.MicroSm,
-                    color = cs.textTertiary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.padding(top = 2.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    Text(
+                        text = item.category,
+                        style = LedgeKitTextStyles.MicroSm,
+                        color = cs.textSecondary
+                    )
+                }
             }
         }
     }
@@ -498,44 +526,56 @@ private fun ResolutionCard(
 ) {
     val cs = LedgeKitDesign.colors
     val doneCount = item.actions.count { it.done }
+    val progress = if (item.actions.isEmpty()) 0f else doneCount.toFloat() / item.actions.size.toFloat()
+    val dotColor = remember(item.category) { categoryAccentColor(item.category) }
 
     LedgeKitCard(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onToggleExpand),
+                    .clickable(onClick = onToggleExpand)
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Surface(
-                    shape = CircleShape,
-                    color = cs.surfacePrimarySubtle,
-                    modifier = Modifier.size(30.dp)
+                    shape = RoundedCornerShape(LedgeKitRadius.R8),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "${item.number}",
                             style = LedgeKitTextStyles.Caption3,
                             fontWeight = FontWeight.SemiBold,
-                            color = cs.actionPrimary
+                            color = cs.textPrimary
                         )
                     }
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(dotColor)
+                        )
                         Text(
                             text = item.category,
                             style = LedgeKitTextStyles.MicroSm,
-                            color = cs.actionPrimary
+                            color = cs.textSecondary
                         )
                         if (item.priorityBadge.isNotBlank()) {
                             Surface(
                                 shape = CircleShape,
-                                color = cs.surfaceWarningSubtle
+                                color = cs.surfaceWarningSubtle,
+                                border = BorderStroke(1.dp, cs.borderWarning.copy(alpha = 0.35f))
                             ) {
                                 Text(
                                     text = item.priorityBadge,
@@ -545,6 +585,7 @@ private fun ResolutionCard(
                                 )
                             }
                         }
+                        Spacer(Modifier.weight(1f))
                         Text(
                             text = "$doneCount/${item.actions.size}",
                             style = LedgeKitTextStyles.MicroSm,
@@ -555,61 +596,83 @@ private fun ResolutionCard(
                         text = item.title,
                         style = LedgeKitTextStyles.Body4,
                         fontWeight = FontWeight.SemiBold,
-                        color = cs.textPrimary
+                        color = cs.textPrimary,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    LedgeKitProgressBar(
+                        progress = progress,
+                        color = if (doneCount == item.actions.size && item.actions.isNotEmpty()) {
+                            cs.textSuccess
+                        } else {
+                            cs.actionPrimary
+                        },
+                        trackColor = cs.surfaceSecondary,
+                        height = 4.dp
                     )
                 }
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     contentDescription = null,
-                    tint = cs.textSecondary
+                    tint = cs.textTertiary
                 )
             }
 
             if (isExpanded) {
+                HorizontalDivider(thickness = 1.dp, color = cs.borderPrimary)
                 Column(
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (item.goalSummary.isNotBlank()) {
                         Text(
                             text = "Goal: ${item.goalSummary}",
                             style = LedgeKitTextStyles.Caption4,
-                            color = cs.textSecondary
+                            color = cs.textSecondary,
+                            modifier = Modifier.padding(bottom = 4.dp)
                         )
                     }
                     item.actions.forEach { act ->
-                        Row(
+                        Surface(
+                            shape = RoundedCornerShape(LedgeKitRadius.R8),
+                            color = cs.surfaceSecondary,
+                            border = BorderStroke(1.dp, cs.borderPrimary),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(LedgeKitRadius.R8))
                                 .clickable { onToggleAction(act.id) }
-                                .padding(vertical = 5.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (act.done) cs.textSuccess else cs.surfaceSecondary,
-                                border = BorderStroke(1.dp, if (act.done) cs.textSuccess else cs.borderPrimary),
-                                modifier = Modifier.size(18.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                if (act.done) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = CoreColors.Grayscale00,
-                                            modifier = Modifier.size(12.dp)
-                                        )
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (act.done) cs.textSuccess else cs.surfacePrimary,
+                                    border = BorderStroke(1.5.dp, if (act.done) cs.textSuccess else cs.borderPrimary),
+                                    modifier = Modifier.size(18.dp)
+                                ) {
+                                    if (act.done) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = CoreColors.Grayscale00,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
                                     }
                                 }
+                                Text(
+                                    text = act.text,
+                                    style = LedgeKitTextStyles.Caption5,
+                                    color = if (act.done) cs.textTertiary else cs.textPrimary,
+                                    textDecoration = if (act.done) TextDecoration.LineThrough else TextDecoration.None
+                                )
                             }
-                            Text(
-                                text = act.text,
-                                style = LedgeKitTextStyles.Caption5,
-                                color = if (act.done) cs.textTertiary else cs.textPrimary,
-                                textDecoration = if (act.done) TextDecoration.LineThrough else TextDecoration.None
-                            )
                         }
                     }
                 }
