@@ -598,9 +598,7 @@ internal fun AddSplitExpenseDialog(
         title = { Text("Add Shared Expense", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedTextField(
@@ -1022,9 +1020,7 @@ internal fun SettleTransferDialog(
         title = { Text("Settle ${formatINR(transfer.amount, currencySymbol)}", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("${transfer.from} pays ${transfer.to} for $groupName.", color = LedgeKitDesign.colors.textSecondary, fontSize = LedgeKitTextStyles.Body6.fontSize)
@@ -1111,9 +1107,7 @@ internal fun ShareSplitDialog(
         title = { Text("Share '${group.name}'", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
