@@ -84,6 +84,7 @@ jobs:
           name: jacoco-coverage-report
           path: app/build/reports/jacoco/jacocoTestDebugUnitTestReport/
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Lint (Direct & Play Debug/Release)
         run: ./gradlew :app:lintDirectDebug :app:lintDirectRelease :app:lintPlayDebug :app:lintPlayRelease --no-daemon
@@ -138,6 +139,7 @@ jobs:
           name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-APK' || 'LedgeKit-Unsigned-CI-APK' }}
           path: app/build/outputs/apk/direct/release/*.apk
           if-no-files-found: error
+          retention-days: 7
 
       - name: Upload Release AAB artifact (play)
         uses: actions/upload-artifact@v7
@@ -145,6 +147,7 @@ jobs:
           name: ${{ steps.signing.outputs.signed == 'true' && 'LedgeKit-Release-AAB' || 'LedgeKit-Unsigned-CI-AAB' }}
           path: app/build/outputs/bundle/playRelease/*.aab
           if-no-files-found: error
+          retention-days: 7
 
       - name: Upload R8 Mapping & Shrinker Reports
         uses: actions/upload-artifact@v7
@@ -158,6 +161,7 @@ jobs:
             app/build/outputs/mapping/playRelease/usage.txt
             app/build/outputs/mapping/playRelease/configuration.txt
           if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload lint reports
         if: always()
@@ -170,6 +174,7 @@ jobs:
             app/build/reports/lint-results-playDebug.html
             app/build/reports/lint-results-playRelease.html
           if-no-files-found: ignore
+          retention-days: 7
 
   detect-data-changes:
     if: github.event_name == 'pull_request'
@@ -239,3 +244,4 @@ jobs:
           name: android-test-report
           path: app/build/reports/androidTests/connected/
           if-no-files-found: ignore
+          retention-days: 7
