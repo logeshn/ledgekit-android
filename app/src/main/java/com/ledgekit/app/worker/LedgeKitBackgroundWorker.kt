@@ -1,6 +1,8 @@
 package com.ledgekit.app.worker
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -15,6 +17,9 @@ import com.ledgekit.app.data.BackupSyncMerger
 import com.ledgekit.app.data.CrashReporter
 import kotlinx.coroutines.CancellationException
 import com.ledgekit.app.data.FeatureFlagsStore
+import com.ledgekit.app.data.GmailBillAuditEngine
+import com.ledgekit.app.data.GmailBillMonitorStore
+import com.ledgekit.app.data.GmailBillNotificationManager
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.LedgerQueries
 import com.ledgekit.app.data.RecurringBillsStore
@@ -93,6 +98,23 @@ class LedgeKitBackgroundWorker(
                 }
             }
 
+            // 3b. Silent Scheduled Gmail Bill Monitor & Credit Card Hidden-Charges Audit
+            if (GmailBillMonitorStore.isMonitorDue(context)) {
+                val cfg = GmailBillMonitorStore.loadConfig(context)
+                if (!cfg.wifiOnly || isOnWifi(context)) {
+                    runCatching {
+                        val gmailToken = fetchSilentGmailToken(context)
+                        if (!gmailToken.isNullOrBlank()) {
+                            val summary = GmailBillAuditEngine.runMonitorScan(context, gmailToken, transactions)
+                            GmailBillNotificationManager.notifyNewAndEscalatedBills(context, summary.allBills, cfg)
+                        }
+                    }.onFailure { err ->
+                        if (err is CancellationException) throw err
+                        AppLogger.warn("Gmail bill monitor failed: ${err.message}", tag = "BgWorker")
+                    }
+                }
+            }
+
             // 4. Garbage-collect orphaned receipt attachments whose transactions were deleted
             runCatching {
                 ReceiptAttachmentStore.pruneOrphanReceipts(context, transactions.map { it.note })
@@ -132,6 +154,34 @@ class LedgeKitBackgroundWorker(
                 if (cont.isActive) cont.resume(null)
             }
         }
+
+    private suspend fun fetchSilentGmailToken(context: Context): String? =
+        suspendCancellableCoroutine { cont ->
+            runCatching {
+                val req = GoogleDriveAuthManager.buildGmailAuthorizationRequest()
+                GoogleDriveAuthManager.getAuthorizationClient(context)
+                    .authorize(req)
+                    .addOnSuccessListener { authResult ->
+                        val token = if (!authResult.hasResolution()) authResult.accessToken else null
+                        if (cont.isActive) cont.resume(token)
+                    }
+                    .addOnFailureListener {
+                        if (cont.isActive) cont.resume(null)
+                    }
+                    .addOnCanceledListener {
+                        if (cont.isActive) cont.resume(null)
+                    }
+            }.onFailure {
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+
+    private fun isOnWifi(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
 
     companion object {
         private const val UNIQUE_WORK_NAME = "ledgekit_periodic_alerts_and_backup_v1"

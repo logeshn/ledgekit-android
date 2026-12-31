@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,7 +55,9 @@ import com.ledgekit.app.data.FxRateStore
 import com.ledgekit.app.data.GoalEntity
 import com.ledgekit.app.data.GoogleDriveAuthManager
 import com.ledgekit.app.data.MonthlyReportPdfGenerator
+import com.ledgekit.app.data.GmailBillMonitorStore
 import com.ledgekit.app.data.SpendAlertManager
+import com.ledgekit.app.data.WatchedBillStatus
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
@@ -143,6 +146,7 @@ fun SettingsScreen(
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var activeHubSheet by remember { mutableStateOf(MoreHubSheet.NONE) }
+    var showGmailBillMonitorSheet by remember { mutableStateOf(false) }
     var showEditDataSheet by remember { mutableStateOf(false) }
     var activeEditSection by remember { mutableStateOf(EditDataSection.NONE) }
     var quickDrawer by remember { mutableStateOf(QuickDrawerMode.NONE) }
@@ -371,6 +375,20 @@ fun SettingsScreen(
             onClick = { activeHubSheet = MoreHubSheet.SECURITY }
         ),
         MoreListRowItem(
+            id = "gmail_bill_monitor",
+            icon = Icons.Default.MailOutline,
+            accentColor = CoreColors.Primary600,
+            title = "Gmail Bill Monitor & Card Audit",
+            subtitle = run {
+                val cfg = GmailBillMonitorStore.loadConfig(ctx)
+                val activeCount = GmailBillMonitorStore.loadWatchedBills(ctx).count { it.status == WatchedBillStatus.ACTIVE }
+                val modeStr = if (cfg.enabled) "Auto ${cfg.intervalHours}h" else "Manual"
+                "$modeStr • EB/Utility triggers & CC hidden-charge audit" + if (activeCount > 0) " • $activeCount active" else ""
+            },
+            searchKeywords = "gmail bill monitor tneb tangedco tnpdcl eb electricity credit card hidden charges audit pdf",
+            onClick = { showGmailBillMonitorSheet = true }
+        ),
+        MoreListRowItem(
             id = "currency",
             icon = Icons.Default.CurrencyExchange,
             accentColor = CoreColors.Yellow700,
@@ -498,6 +516,15 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+
+    if (showGmailBillMonitorSheet) {
+        GmailBillMonitorSheet(
+            ctx = ctx,
+            transactions = state.transactions,
+            onRequestNotifPermission = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+            onDismiss = { showGmailBillMonitorSheet = false }
+        )
     }
 
     if (activeHubSheet != MoreHubSheet.NONE) {
