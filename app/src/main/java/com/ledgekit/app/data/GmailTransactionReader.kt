@@ -34,8 +34,32 @@ object GmailTransactionReader {
     private const val CONNECT_TIMEOUT_MS = 12_000
     private const val READ_TIMEOUT_MS = 18_000
 
+    private val PREFERRED_AMOUNT_PATTERNS = listOf(
+        Regex(
+            """(?i)\b(?:total\s+paid|paid\s+via\s+[A-Za-z0-9 /\-]{1,28}|you\s+paid\s+using\s+[A-Za-z0-9 /\-]{1,20}|amount\s+paid(?:\s*\([^)]{1,24}\))?|bill\s+total|grand\s+total|order\s+total|total\s+amount|selected\s+price)\s*[:\-|\s]{0,10}(?:₹|rs\.?|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)"""
+        ),
+        Regex(
+            """(?i)\b(?:amount\s*\(\s*inr\s*\)|amount\s+debited|amount\s+credited)\s*[:\-|\s]{0,8}(?:₹|rs\.?|inr)?\s*([0-9,]+(?:\.[0-9]{1,2})?)"""
+        ),
+        Regex(
+            """(?i)\b(?:grand\s+total|order\s+total|total\s+amount|total)\s*[:\-|\s]{0,6}([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:inr|rs\.?|₹)"""
+        ),
+        Regex(
+            """(?i)\b(?:transaction\s+of|debited\s+for|debited\s+by|credited\s+for|credited\s+by|reversal\s+of|payment\s+of|spent\s+of)\s*(?:₹|rs\.?|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)"""
+        ),
+        Regex(
+            """(?i)\bamount\s*[:\-|\s]{0,6}(?:₹|rs\.?|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)"""
+        )
+    )
+    private val IRCTC_TOTAL_FARE_REGEX = Regex(
+        """(?i)total\s+fare\s*\*?\s*\|?\s*\n([^\n]{1,140})"""
+    )
     private val AMOUNT_REGEX = Regex(
         """(?:₹|rs\.?|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)""",
+        RegexOption.IGNORE_CASE
+    )
+    private val SUFFIX_AMOUNT_REGEX = Regex(
+        """\b([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:inr|rs\.?|₹)""",
         RegexOption.IGNORE_CASE
     )
     private val BARE_BANK_AMOUNT_REGEX = Regex(
@@ -47,58 +71,90 @@ object GmailTransactionReader {
         Regex("""\bUPI/(?:P2A|P2M|P2P)/(\d{8,20})/""", RegexOption.IGNORE_CASE),
         Regex("""\bUPI[:\s]+(\d{8,20})\b""", RegexOption.IGNORE_CASE),
         Regex(
-            """\b(?:utr|ref(?:erence)?\s*(?:no\.?|id)?|refno|txn\s*id|order\s*(?:id|no\.?|number|#)|upi\s*ref(?:\s*no\.?)?)[:#\s-]+([A-Za-z0-9-]{6,26})""",
+            """\b(?:transaction\s+number|transaction\s+id|payment\s+id|booking\s+id|ride\s+id|pnr\s*(?:no\.?|number)?|utr(?:\s*(?:no\.?|number|id))?|ref(?:erence)?\s*(?:no\.?|id)?|refno|txn\s*id|order\s*(?:id|no\.?|number|#)|upi\s*ref(?:\s*no\.?)?)[:#*|\s-]+([A-Za-z0-9_-]{6,28})""",
             RegexOption.IGNORE_CASE
         )
     )
     private val ACCOUNT_HINT_PATTERNS = listOf(
-        Regex("""((?:ICICI|HDFC|SBI|Axis|Kotak|Indian|IOB|Canara|IDFC|IndusInd|Yes|Federal|RBL|AU|HSBC|Amex|Citi)[^.\n,]{0,28}?(?:Card|Account|A/c)\s*(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,4})""", RegexOption.IGNORE_CASE),
+        Regex("""((?:ICICI|HDFC|SBI|Axis|Kotak|Indian|IOB|Canara|IDFC|IndusInd|Yes|Federal|RBL|AU|HSBC|Amex|Citi)[^.\n,]{0,28}?(?:Card|Account|A/c)\s*(?:account\s*)?(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,4})""", RegexOption.IGNORE_CASE),
+        Regex("""(Last\s+4\s+Digit(?:s)?\s+of\s+(?:Account|Card)\s*[:|]?\s*[A-Z0-9*]{3,8})""", RegexOption.IGNORE_CASE),
         Regex("""((?:Pluxee|Sodexo)\s+(?:Meal|Fuel|Gift|Benefits?)?\s*(?:Card|Wallet)(?:[^.\n,]{0,20})?)""", RegexOption.IGNORE_CASE),
         Regex("""((?:Credit|Debit)\s*Card\s*(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,4})""", RegexOption.IGNORE_CASE),
-        Regex("""((?:A/c|Acct|Account)\s*(?:No\.?\s*)?(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,4})""", RegexOption.IGNORE_CASE)
+        Regex("""((?:A/c|Acct|Account)\s*(?:No\.?\s*)?(?:ending\s*(?:with|in)?\s*)?(?:XX|X+|\*+)?\d{3,6})""", RegexOption.IGNORE_CASE)
     )
     private val DEBIT_KEYWORDS = listOf(
         "debited", "debit inr", "debit rs", "debit ₹", "spent on", "spent using",
-        "paid", "payment of", "charged", "withdrawn", "purchase", "order confirmed",
-        "order placed", "receipt for", "invoice for", "transaction of", "has been used for"
+        "paid", "payment of", "payment successful", "charged", "withdrawn", "cash withdrawal",
+        "purchase", "order confirmed", "order placed", "thanks for your order", "ordered:",
+        "booking is confirmed", "booking confirmation", "ticket confirmation",
+        "receipt for", "invoice for", "rapido invoice", "selected price",
+        "transaction of", "has been used for", "has been done using your",
+        "was delivered in just", "order was delivered", "was successfully delivered"
     )
     private val CREDIT_KEYWORDS = listOf(
-        "credited", "received", "deposited", "refund of", "refund credited",
-        "reversal of", "cashback credited", "cashback received", "salary credited"
+        "credited", "has credit for", "received", "deposited", "bna-deposit",
+        "refund of", "refund credited", "reversal of", "cashback credited",
+        "cashback received", "salary credited", "has been cancelled successfully"
     )
-    private val EMAIL_IGNORE_KEYWORDS = listOf(
+    private val SUBJECT_IGNORE_KEYWORDS = listOf(
         "one time password", "verification code", "security code", "login alert",
         "password reset", "declined", "failed", "unsuccessful", "collect request",
-        "has requested money", "requested money", "will be debited",
-        "statement is ready", "statement is generated", "e-statement", "estatement",
-        "monthly statement", "total due", "minimum due", "pay total due",
-        "due on", "is due by", "payment due", "overdue", "emi due",
-        "unlock", "use code", "promo code", "coupon", "get up to", "upto",
-        "apply now", "avail now", "shop now", "wishlist", "% off", "biggest sale",
-        "lifetime free", "endless rewards", "invite a friend", "earn ₹", "earn rs",
-        "earn points", "scratch card", "pre-approved", "loan offer", "credit limit",
-        "upgrade your card", "no longer linked", "one-view", "kyc"
+        "has requested money", "requested money", "statement is ready",
+        "statement is generated", "e-statement", "estatement", "monthly statement",
+        "payment reminder", "payment due", "overdue", "emi due", "discontinuation of",
+        "new bill from", "pay now on google pay", "are ending soon",
+        "important update regarding", "update on applicable charges",
+        "cashback recap", "stay vigilant", "daily insights", "weekly insights",
+        "unlock", "use code", "promo code", "coupon", "get up to", "% off",
+        "biggest sale", "lifetime free", "endless rewards", "invite a friend",
+        "scratch card", "pre-approved", "loan offer", "upgrade your card", "kyc"
     )
-    private val OTP_WORD_REGEX = Regex("""\botp\b""", RegexOption.IGNORE_CASE)
+    private val BODY_IGNORE_KEYWORDS = listOf(
+        "one time password", "verification code", "security code", "password reset",
+        "collect request", "has requested money", "requested money",
+        "transaction declined", "payment declined", "transaction failed", "payment failed",
+        "could not be completed", "incorrect atm-pin", "incorrect pin",
+        "is unsuccessful", "was unsuccessful", "will be debited",
+        "statement is ready", "statement is generated", "monthly statement",
+        "bill payment is due", "bill payment was due",
+        "revised charges effective", "schedule of charges",
+        "daily insights", "weekly insights",
+        "use code", "promo code", "scratch card", "invite a friend"
+    )
+    private val OTP_SUBJECT_REGEX = Regex("""\botp\b""", RegexOption.IGNORE_CASE)
+    private val OTP_BODY_PHRASE_REGEX = Regex(
+        """(?i)\b(?:your\s+otp\s+is|otp\s+is\s+\d|otp\s+for\b|otp\s+to\b|use\s+otp\b|enter\s+otp\b|one[\s-]+time\s+password\b)"""
+    )
     private val EMAIL_BOILERPLATE_CUT = Regex(
-        """(?i)(?:\bto\s+dispute\b|\bif\s+you\s+(?:have\s+not|did\s+not|didn't)\b|\bnot\s+you\?|\bsms\s+block\b|\bcall\s+1800|\bthis\s+is\s+a\s+(?:system|computer)\s+generated\b|\bwarm\s+regards\b|\bsincerely\b|\bdisclaimer\s*:).*$""",
+        """(?i)(?:\bto\s+dispute\b|\bif\s+you\s+(?:have\s+not|did\s+not|didn't)\b|\bin\s+case\s+you\s+have\s+not\b|\bif\s+not\s+done\s+by\s+you\b|\bif\s+this\s+transaction\s+was\s+not\s+initiated\b|\bnot\s+you\?|\bsms\s+block\b|\bcall\s+1800|\bnever\s+share\s+your\b|\bplease\s+do\s+not\s+share\b|\beternal\s+employees\b|\blooking\s+forward\s+to\s+more\s+opportunities\b|\bwe\s+(?:are\s+happy|look\s+forward)\s+to\s+be\s+of\s+service\b|\bfor\s+any\s+clarification\b|\bthis\s+is\s+a(?:n)?\s+(?:system|computer|auto)[\s-]*generated\b|\bwarm\s+regards\b|\bregards,\s|\bsincerely\b|\bdisclaimer\s*:).*$""",
         RegexOption.DOT_MATCHES_ALL
     )
     private val ICICI_UPI_CC_MERCHANT = Regex(
-        """\bUPI-\d{8,20}-([A-Za-z0-9][A-Za-z0-9 &._'-]{1,40})""",
+        """\bUPI-\d{8,20}-([A-Za-z0-9][A-Za-z0-9 &_'/-]{1,40}?)(?=\s*(?:\.\s|\.|,|\n|\bThe\s+Available\b|\bAvailable\b|\bRef\b|$))""",
         RegexOption.IGNORE_CASE
     )
     private val AXIS_HDFC_UPI_SLASH_MERCHANT = Regex(
-        """\bUPI/(?:P2A|P2M|P2P)/\d{6,20}/([A-Za-z0-9][A-Za-z0-9 &._'-]{1,40})""",
+        """\bUPI/(?:P2A|P2M|P2P)/\d{6,20}/([A-Za-z0-9][A-Za-z0-9 &_'-]{1,40}?)(?=\s*(?:/|\.\s|\.|,|\n|\bIf\s+this\b|\bThe\s+Available\b|\bAvailable\b|\bRef\b|$))""",
+        RegexOption.IGNORE_CASE
+    )
+    private val ZOMATO_SUBJECT_MERCHANT = Regex(
+        """(?i)\byour\s+zomato\s+order\s+from\s+(.+)$"""
+    )
+    private val RAZORPAY_SUBJECT_MERCHANT = Regex(
+        """(?i)\bpayment\s+successful\s+for\s+(.+)$"""
+    )
+    private val SBI_CBS_CREDIT_MERCHANT = Regex(
+        """(?i)\bhas\s+credit\s+for\s+([A-Za-z0-9 ,./_-]{3,40}?)\s+of\s+(?:rs\.?|inr|₹)""",
         RegexOption.IGNORE_CASE
     )
     private val INFO_MERCHANT_REGEX = Regex(
-        """(?i)\b(?:info|merchant|merchant\s+name|at|to|towards|for\s+order\s+at|paid\s+to)\s*[:\-]?\s*([A-Za-z][A-Za-z0-9 &._'-]{1,40}?)(?=\s*(?:\.|,|\bon\b|\busing\b|\bvia\b|\bfrom\b|\bref\b|\butr\b|\bfor\s+(?:rs|inr|₹)|\bavail|$))"""
+        """(?i)\b(?:terminal\s+owner\s+name|sent\s+by|info|merchant|merchant\s+name|towards|for\s+order\s+at|paid\s+to|paid\s+at|spent\s+at)\s*[:\-|]?\s*([A-Za-z][A-Za-z0-9 &._'-]{1,40}?)(?=\s*(?:\||\.\s|\.|,|\n|\bterminal\s+id\b|\bsender\s+bank\b|\bon\b|\busing\b|\bvia\b|\bfrom\b|\bref\b|\butr\b|\bfor\s+(?:rs|inr|₹)|\bthe\s+available\b|\bavail|$))"""
     )
     private val NOISE_MERCHANT_REGEX = Regex(
-        """(?i)^(?:dispute.*|call\s+\d+.*|sms\s+block.*|block\s+\d+.*|upi|imps|neft|rtgs|bank|alert|transaction\s+alert|debit\s+alert|credit\s+alert|icici\s+bank|hdfc\s+bank|axis\s+bank|sbi|your\s+account|your\s+card|credit\s+card|debit\s+card)$"""
+        """(?i)^(?:be\s+of\s+service.*|serve\s+you.*|dispute.*|call\s+\d+.*|sms\s+block.*|block\s+\d+.*|report.*|know\s+more.*|view.*|manage.*|click.*|visit.*|ensure.*|update.*|contact.*|help.*|the|our|us|you|your|upi|imps|neft|rtgs|bank|alert|alerts|transaction\s+alert|debit\s+alert|credit\s+alert|cbssbi\s+alert|icici\s+bank|hdfc\s+bank|axis\s+bank|sbi|your\s+account|your\s+card|credit\s+card|debit\s+card|icici\s+bank\s+credit\s+card.*|state\s+bank\s+of\s+india.*)$"""
     )
     private val KNOWN_BRANDS = listOf(
+        "Instamart" to "Instamart",
         "Swiggy" to "Swiggy",
         "Zomato" to "Zomato",
         "Amazon" to "Amazon",
@@ -122,24 +178,69 @@ object GmailTransactionReader {
         "Paytm" to "Paytm",
         "CRED" to "CRED"
     )
+    private val KNOWN_BANK_DOMAINS = mapOf(
+        "icici" to "ICICI Bank",
+        "icicibank" to "ICICI Bank",
+        "axis" to "Axis Bank",
+        "axisbank" to "Axis Bank",
+        "hdfc" to "HDFC Bank",
+        "hdfcbank" to "HDFC Bank",
+        "sbi" to "SBI",
+        "kotak" to "Kotak Bank",
+        "idfcfirstbank" to "IDFC First",
+        "federalbank" to "Federal Bank",
+        "canarabank" to "Canara Bank",
+        "indianbank" to "Indian Bank",
+        "indusind" to "IndusInd Bank",
+        "yesbank" to "Yes Bank",
+        "rblbank" to "RBL Bank",
+        "pluxee" to "Pluxee",
+        "sodexo" to "Pluxee",
+        "zomato" to "Zomato",
+        "instamart" to "Instamart",
+        "swiggy" to "Swiggy",
+        "razorpay" to "Razorpay",
+        "rapido" to "Rapido",
+        "irctc" to "IRCTC",
+        "bookmyshow" to "BookMyShow",
+        "amazon" to "Amazon"
+    )
 
     fun buildSearchQuery(lookbackDays: Int): String {
         val safeDays = lookbackDays.coerceIn(1, 365)
-        return """(debited OR credited OR "transaction alert" OR "payment of" OR "spent on" OR "spent using" OR "spent from Pluxee" OR "Pluxee" OR from:pluxee.in OR from:sodexo.com OR "UPI" OR "order confirmed" OR "receipt") (INR OR Rs OR "₹") newer_than:${safeDays}d -category:promotions -category:social"""
+        return """(debited OR credited OR "transaction alert" OR "payment of" OR "payment successful" OR "paid successfully" OR "amount paid" OR "spent on" OR "spent using" OR "spent from Pluxee" OR "Pluxee" OR from:pluxee.in OR from:sodexo.com OR "UPI" OR "NEFT" OR "BNA-DEPOSIT" OR "order confirmed" OR "thanks for your order" OR "successfully delivered" OR "booking confirmation" OR "booking is confirmed" OR "selected price" OR "receipt" OR "invoice" OR "cash withdrawal" OR "reversal of") (INR OR Rs OR "₹") newer_than:${safeDays}d -category:promotions -category:social -subject:OTP -subject:"e-statement" -subject:"monthly statement" -subject:"Payment Reminder" -subject:"New bill from" -subject:"discontinuation of""""
     }
 
     suspend fun fetchTransactions(
         accessToken: String,
         lookbackDays: Int = 30,
-        maxMessages: Int = 60
+        maxMessages: Int = 100
     ): GmailScanResult = withContext(Dispatchers.IO) {
+        val targetMax = maxMessages.coerceIn(1, 200)
         val query = buildSearchQuery(lookbackDays)
         val encodedQuery = URLEncoder.encode(query, StandardCharsets.UTF_8.name())
-        val listUrl = "$GMAIL_BASE_URL?maxResults=${maxMessages.coerceIn(1, 100)}&q=$encodedQuery"
-        val listJson = JSONObject(executeGet(listUrl, accessToken))
-        val messagesArray = listJson.optJSONArray("messages") ?: JSONArray()
 
-        if (messagesArray.length() == 0) {
+        val messageIds = mutableListOf<String>()
+        var pageToken: String? = null
+        while (messageIds.size < targetMax) {
+            val remaining = (targetMax - messageIds.size).coerceAtMost(100)
+            val tokenParam = if (!pageToken.isNullOrBlank()) {
+                "&pageToken=${URLEncoder.encode(pageToken, StandardCharsets.UTF_8.name())}"
+            } else {
+                ""
+            }
+            val listUrl = "$GMAIL_BASE_URL?maxResults=$remaining&q=$encodedQuery$tokenParam"
+            val listJson = JSONObject(executeGet(listUrl, accessToken))
+            val messagesArray = listJson.optJSONArray("messages") ?: JSONArray()
+            for (i in 0 until messagesArray.length()) {
+                val id = messagesArray.optJSONObject(i)?.optString("id").orEmpty()
+                if (id.isNotBlank()) messageIds.add(id)
+            }
+            pageToken = listJson.optString("nextPageToken").takeIf { it.isNotBlank() }
+            if (pageToken == null || messagesArray.length() == 0) break
+        }
+
+        if (messageIds.isEmpty()) {
             return@withContext GmailScanResult(
                 entries = emptyList(),
                 scannedMessages = 0,
@@ -149,9 +250,7 @@ object GmailTransactionReader {
 
         val parsedEntries = mutableListOf<ParsedStatementEntry>()
         var scannedCount = 0
-        for (i in 0 until messagesArray.length()) {
-            val id = messagesArray.optJSONObject(i)?.optString("id").orEmpty()
-            if (id.isBlank()) continue
+        for (id in messageIds) {
             scannedCount++
             try {
                 val msgUrl = "$GMAIL_BASE_URL/$id?format=full"
@@ -216,9 +315,9 @@ object GmailTransactionReader {
         val cleanBody = normalizeWhitespace(body)
         val combined = listOf(cleanSubject, cleanBody).filter { it.isNotEmpty() }.joinToString(" — ")
         if (combined.length < 10) return null
-        if (isIgnoredEmail(cleanSubject, cleanBody)) return null
-
         val strippedBody = stripEmailBoilerplate(cleanBody)
+        if (isIgnoredEmail(cleanSubject, strippedBody)) return null
+
         val workingText = listOf(cleanSubject, strippedBody).filter { it.isNotEmpty() }.joinToString(" — ")
         val lower = workingText.lowercase(Locale.US)
 
@@ -226,16 +325,18 @@ object GmailTransactionReader {
         val isCredit = CREDIT_KEYWORDS.any { it in lower }
         if (!isDebit && !isCredit) return null
 
-        val amtMatch = AMOUNT_REGEX.find(workingText) ?: BARE_BANK_AMOUNT_REGEX.find(workingText) ?: return null
-        val amtDouble = amtMatch.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
-        val amtPaise = Money.toPaise(amtDouble)
-        if (amtPaise <= 0L) return null
+        val amtPaise = extractAmountPaise(workingText) ?: return null
 
         val isCardBillPayment = ("payment of" in lower || "payment towards" in lower) &&
             "received" in lower &&
             ("credit card" in lower || "card" in lower)
+        val isReversal = "reversal of" in lower || "reversal processed" in lower
+        val isIrctcCancelRefund = ("irctc" in lower || "irctc" in fromHeader.lowercase(Locale.US)) && "has been cancelled successfully" in lower
+        val isAtmWithdrawal = "cash withdrawal" in lower && "atm" in lower
+        val isBnaDeposit = "bna-deposit" in lower
         val txType = when {
             isCardBillPayment -> TxType.TRANSFER
+            isReversal || isIrctcCancelRefund -> TxType.INCOME
             isCredit && !isDebit -> TxType.INCOME
             else -> TxType.EXPENSE
         }
@@ -243,7 +344,26 @@ object GmailTransactionReader {
         val referenceId = extractReference(workingText)
         val accountHint = extractAccountHint(workingText)
         val senderLabel = extractSenderLabel(fromHeader)
-        val merchant = extractMerchant(cleanSubject, strippedBody, fromHeader, senderLabel)
+        val merchant = when {
+            isCardBillPayment -> {
+                if (senderLabel.isNotBlank() && senderLabel != "Email") {
+                    "$senderLabel Card Payment"
+                } else {
+                    "Credit Card Bill Payment"
+                }
+            }
+            isReversal -> {
+                if (senderLabel.isNotBlank() && senderLabel != "Email") {
+                    "$senderLabel Reversal"
+                } else {
+                    "Card Reversal"
+                }
+            }
+            isIrctcCancelRefund -> "IRCTC Refund"
+            isAtmWithdrawal -> "ATM Cash Withdrawal"
+            isBnaDeposit -> "ATM / BNA Cash Deposit"
+            else -> extractMerchant(cleanSubject, strippedBody, fromHeader, senderLabel)
+        }
 
         return ParsedStatementEntry(
             id = "gmail_$messageId",
@@ -260,9 +380,13 @@ object GmailTransactionReader {
     }
 
     internal fun isIgnoredEmail(subject: String, body: String): Boolean {
-        val combined = "$subject $body".lowercase(Locale.US)
-        if (OTP_WORD_REGEX.containsMatchIn(combined)) return true
-        if (EMAIL_IGNORE_KEYWORDS.any { it in combined }) return true
+        val subLower = subject.lowercase(Locale.US)
+        val bodyLower = body.lowercase(Locale.US)
+        val combined = "$subLower $bodyLower"
+        if (OTP_SUBJECT_REGEX.containsMatchIn(subLower)) return true
+        if (OTP_BODY_PHRASE_REGEX.containsMatchIn(bodyLower)) return true
+        if (SUBJECT_IGNORE_KEYWORDS.any { it in subLower }) return true
+        if (BODY_IGNORE_KEYWORDS.any { it in bodyLower }) return true
         val mentionsCashback = "cashback" in combined
         val hasSettlementVerb = "credited" in combined || "received" in combined || "deposited" in combined
         return mentionsCashback && !hasSettlementVerb
@@ -306,6 +430,28 @@ object GmailTransactionReader {
             .replace("&#x20b9;", "₹", ignoreCase = true)
             .replace("&rupee;", "₹", ignoreCase = true)
         return normalizeWhitespace(decoded)
+    }
+
+    private fun extractAmountPaise(workingText: String): Long? {
+        if (workingText.contains("irctc", ignoreCase = true) && workingText.contains("total fare", ignoreCase = true)) {
+            val fareRow = IRCTC_TOTAL_FARE_REGEX.find(workingText)?.groupValues?.getOrNull(1)
+            val lastFareMatch = fareRow?.let { AMOUNT_REGEX.findAll(it).lastOrNull() }
+            val value = lastFareMatch?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+            if (value != null && value > 0.0) return Money.toPaise(value)
+        }
+        for (pattern in PREFERRED_AMOUNT_PATTERNS) {
+            val match = pattern.find(workingText) ?: continue
+            val value = match.groupValues[1].replace(",", "").toDoubleOrNull() ?: continue
+            val paise = Money.toPaise(value)
+            if (paise > 0L) return paise
+        }
+        val fallback = AMOUNT_REGEX.find(workingText)
+            ?: SUFFIX_AMOUNT_REGEX.find(workingText)
+            ?: BARE_BANK_AMOUNT_REGEX.find(workingText)
+            ?: return null
+        val value = fallback.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
+        val paise = Money.toPaise(value)
+        return paise.takeIf { it > 0L }
     }
 
     private fun extractHeaders(headersArray: JSONArray?): Map<String, String> {
@@ -376,9 +522,17 @@ object GmailTransactionReader {
         if (display.isNotBlank() && !display.contains("@")) {
             return display.take(28)
         }
-        val domain = raw.substringAfter("@", "").substringBefore(">").substringBefore(".")
-        return if (domain.isNotBlank()) {
-            domain.replaceFirstChar { it.uppercase(Locale.US) }.take(24)
+        val domainHost = raw.substringAfter("@", "").substringBefore(">").lowercase(Locale.US)
+        val domainTokens = domainHost.split('.').filter { it.isNotBlank() }
+        for (token in domainTokens) {
+            val mapped = KNOWN_BANK_DOMAINS[token]
+            if (mapped != null) return mapped
+        }
+        val meaningful = domainTokens.firstOrNull {
+            it !in setOf("alerts", "alert", "bank", "in", "com", "co", "net", "org", "email", "mail", "info", "custcomm", "customer")
+        }
+        return if (!meaningful.isNullOrBlank()) {
+            meaningful.replaceFirstChar { it.uppercase(Locale.US) }.take(24)
         } else {
             "Email"
         }
@@ -390,10 +544,18 @@ object GmailTransactionReader {
         fromHeader: String,
         senderLabel: String
     ): String {
-        for (pattern in listOf(ICICI_UPI_CC_MERCHANT, AXIS_HDFC_UPI_SLASH_MERCHANT, INFO_MERCHANT_REGEX)) {
+        val zomatoRest = ZOMATO_SUBJECT_MERCHANT.find(subject)?.groupValues?.getOrNull(1)?.trim()
+        if (!zomatoRest.isNullOrBlank()) {
+            return "Zomato - ${zomatoRest.take(32)}"
+        }
+        val razorpayMerch = RAZORPAY_SUBJECT_MERCHANT.find(subject)?.groupValues?.getOrNull(1)?.trim()
+        if (!razorpayMerch.isNullOrBlank()) {
+            return razorpayMerch.take(40)
+        }
+        for (pattern in listOf(ICICI_UPI_CC_MERCHANT, AXIS_HDFC_UPI_SLASH_MERCHANT, SBI_CBS_CREDIT_MERCHANT, INFO_MERCHANT_REGEX)) {
             val hit = pattern.find(strippedBody)?.groupValues?.getOrNull(1)
                 ?.trim()
-                ?.trimEnd('.', ',', ';', '-')
+                ?.trimEnd('.', ',', ';', '-', ' ')
                 ?.takeIf { it.length in 2..42 && !NOISE_MERCHANT_REGEX.containsMatchIn(it) }
             if (hit != null) return hit
         }
