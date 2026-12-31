@@ -72,6 +72,48 @@ data class SplitGroupSummary(
     val yourNetBalance: Double
 )
 
+data class SplitMemberInsight(
+    val name: String,
+    val totalPaid: Double,
+    val totalShare: Double,
+    val netBalance: Double,
+    val paidCount: Int,
+    val paidPct: Double,
+    val sharePct: Double
+)
+
+data class SplitDaySpend(
+    val dayKey: String,
+    val label: String,
+    val amount: Double,
+    val count: Int
+)
+
+data class SplitPatternStat(
+    val label: String,
+    val count: Int,
+    val amount: Double
+)
+
+data class SplitGroupInsights(
+    val totalSpend: Double,
+    val expenseCount: Int,
+    val avgPerExpense: Double,
+    val avgPerMember: Double,
+    val largestExpense: SplitExpenseItem?,
+    val smallestExpense: SplitExpenseItem?,
+    val topExpenses: List<SplitExpenseItem>,
+    val memberInsights: List<SplitMemberInsight>,
+    val topPayer: SplitMemberInsight?,
+    val highestShareMember: SplitMemberInsight?,
+    val dailySpend: List<SplitDaySpend>,
+    val splitPatterns: List<SplitPatternStat>,
+    val settledAmount: Double,
+    val settlementCount: Int,
+    val remainingDebt: Double,
+    val settlementProgressPct: Int
+)
+
 object SplitBillsStore {
     private const val PREFS_NAME = "ledgekit_split_bills_v1"
     private const val KEY_GROUPS = "split_groups_json"
@@ -385,6 +427,100 @@ object SplitBillsStore {
             memberBalances = memberBalances,
             suggestedTransfers = transfers,
             yourNetBalance = yourNet
+        )
+    }
+
+    fun computeInsights(
+        group: SplitGroup,
+        summary: SplitGroupSummary = computeSummary(group)
+    ): SplitGroupInsights {
+        val validExpenses = group.expenses.filter { it.amount > 0.0 }
+        val totalSpend = summary.totalSpend
+        val expenseCount = validExpenses.size
+        val memberCount = summary.memberBalances.size.coerceAtLeast(1)
+        val avgPerExpense = if (expenseCount > 0) round2(totalSpend / expenseCount) else 0.0
+        val avgPerMember = if (totalSpend > 0.0) round2(totalSpend / memberCount) else 0.0
+
+        val sortedByAmount = validExpenses.sortedByDescending { it.amount }
+        val largestExpense = sortedByAmount.firstOrNull()
+        val smallestExpense = sortedByAmount.lastOrNull()
+        val topExpenses = sortedByAmount.take(5)
+
+        val paidCountMap = validExpenses.groupingBy { it.paidBy.trim() }.eachCount()
+        val memberInsights = summary.memberBalances
+            .map { mb ->
+                val paidPct = if (totalSpend > 0.0) (mb.totalPaid / totalSpend) * 100.0 else 0.0
+                val sharePct = if (totalSpend > 0.0) (mb.totalShare / totalSpend) * 100.0 else 0.0
+                SplitMemberInsight(
+                    name = mb.name,
+                    totalPaid = mb.totalPaid,
+                    totalShare = mb.totalShare,
+                    netBalance = mb.netBalance,
+                    paidCount = paidCountMap[mb.name] ?: 0,
+                    paidPct = round2(paidPct),
+                    sharePct = round2(sharePct)
+                )
+            }
+            .sortedByDescending { it.totalPaid }
+
+        val topPayer = memberInsights.maxByOrNull { it.totalPaid }?.takeIf { it.totalPaid > 0.0 }
+        val highestShareMember = memberInsights.maxByOrNull { it.totalShare }?.takeIf { it.totalShare > 0.0 }
+
+        val dailySpend = validExpenses
+            .groupBy { DateTimeFormatters.formatIsoDate(it.dateMillis) }
+            .entries
+            .sortedByDescending { it.key }
+            .map { (dayKey, items) ->
+                val firstMs = items.first().dateMillis
+                SplitDaySpend(
+                    dayKey = dayKey,
+                    label = DateTimeFormatters.formatDayMonth(firstMs),
+                    amount = round2(items.sumOf { it.amount }),
+                    count = items.size
+                )
+            }
+
+        val equalShared = validExpenses.filter { it.customShares.isEmpty() && it.splitAmong.size > 1 }
+        val personal = validExpenses.filter { it.customShares.isEmpty() && it.splitAmong.size <= 1 }
+        val custom = validExpenses.filter { it.customShares.isNotEmpty() }
+        val splitPatterns = buildList {
+            if (equalShared.isNotEmpty()) {
+                add(SplitPatternStat("Equal Split", equalShared.size, round2(equalShared.sumOf { it.amount })))
+            }
+            if (personal.isNotEmpty()) {
+                add(SplitPatternStat("Personal (1)", personal.size, round2(personal.sumOf { it.amount })))
+            }
+            if (custom.isNotEmpty()) {
+                add(SplitPatternStat("Custom", custom.size, round2(custom.sumOf { it.amount })))
+            }
+        }
+
+        val settledAmount = round2(group.settlements.filter { it.amount > 0.0 }.sumOf { it.amount })
+        val remainingDebt = round2(summary.suggestedTransfers.sumOf { it.amount })
+        val totalMovement = settledAmount + remainingDebt
+        val settlementProgressPct = when {
+            remainingDebt < 0.5 -> 100
+            totalMovement > 0.0 -> ((settledAmount / totalMovement) * 100.0).toInt().coerceIn(0, 99)
+            else -> 100
+        }
+
+        return SplitGroupInsights(
+            totalSpend = totalSpend,
+            expenseCount = expenseCount,
+            avgPerExpense = avgPerExpense,
+            avgPerMember = avgPerMember,
+            largestExpense = largestExpense,
+            smallestExpense = smallestExpense,
+            topExpenses = topExpenses,
+            memberInsights = memberInsights,
+            topPayer = topPayer,
+            highestShareMember = highestShareMember,
+            dailySpend = dailySpend,
+            splitPatterns = splitPatterns,
+            settledAmount = settledAmount,
+            settlementCount = group.settlements.count { it.amount > 0.0 },
+            remainingDebt = remainingDebt,
+            settlementProgressPct = settlementProgressPct
         )
     }
 

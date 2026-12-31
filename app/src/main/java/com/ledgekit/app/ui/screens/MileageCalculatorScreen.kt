@@ -92,7 +92,7 @@ fun MileageCalculatorScreen(
         wallets.firstOrNull { it.id == defaultWalletId }?.currencySymbol?.ifBlank { null }
             ?: LedgerQueries.primaryCurrencySymbol(wallets)
     }
-    var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Calc, 1 = Fuel Log, 2 = GPS Trip
+    var activeTab by rememberSaveable { mutableIntStateOf(1) } // 1 = Fuel Log (default), 2 = GPS Trip, 0 = Calc
     var labEvents by remember { mutableStateOf<List<ReserveLabEvent>>(emptyList()) }
     var customPetroleums by remember { mutableStateOf<List<String>>(emptyList()) }
     var labAutoSyncFuelLog by remember { mutableStateOf(true) }
@@ -476,9 +476,9 @@ fun MileageCalculatorScreen(
                     val activePillBg = pal.s1
                     val activePillText = pal.ptx
                     listOf(
-                        Triple("Calc", Icons.Default.Calculate, 0),
                         Triple("Fuel Log", Icons.Default.LocalGasStation, 1),
-                        Triple("GPS Trip", Icons.Outlined.Speed, 2)
+                        Triple("GPS Trip", Icons.Outlined.Speed, 2),
+                        Triple("Calc", Icons.Default.Calculate, 0)
                     ).forEach { (label, icon, idx) ->
                         val isSel = activeTab == idx
                         val pillBg by animateColorAsState(
@@ -695,13 +695,21 @@ fun MileageCalculatorScreen(
                 // ==================== TAB 1: UNIFIED FUEL LOG (RESERVE LAB VIEW) ====================
                 val labFallback = if (selectedVehicle.contains("car", ignoreCase = true)) 15.5 else 42.0
                 val customRateParsed = labCustomRateInput.toDoubleOrNull()?.takeIf { it > 0.0 }
-                val labSummary = remember(selectedVehicle, labEvents, labBaselineMode, customRateParsed, labFallback) {
+                val labSummary = remember(
+                    selectedVehicle,
+                    labEvents,
+                    labBaselineMode,
+                    customRateParsed,
+                    labFallback,
+                    selectedProfile.reserveCapacityLiters
+                ) {
                     ReserveLabStore.computeSummary(
                         vehicleName = selectedVehicle,
                         allEvents = labEvents,
                         baselineMode = labBaselineMode,
                         customMileageKmPerL = customRateParsed,
-                        fallbackMileageKmPerL = labFallback
+                        fallbackMileageKmPerL = labFallback,
+                        reserveCapacityLiters = selectedProfile.reserveCapacityLiters
                     )
                 }
                 ReserveLabTabContent(

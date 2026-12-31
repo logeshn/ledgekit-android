@@ -120,6 +120,12 @@ data class ReserveLabSummary(
     val expectedReserveOdo: Double?,
     val expectedLowOdo: Double?,
     val expectedHighOdo: Double?,
+    val reserveCapacityLiters: Double = 0.0,
+    val isOnReserveOnly: Boolean = false,
+    val expectedTankDryRangeKm: Double = 0.0,
+    val expectedTankDryOdo: Double? = null,
+    val expectedTankDryLowOdo: Double? = null,
+    val expectedTankDryHighOdo: Double? = null,
     val weightedAvgMileage: Double?,
     val lastExactLap: ReserveLabLap?,
     val bestLap: ReserveLabLap?,
@@ -439,7 +445,8 @@ object ReserveLabStore {
         allEvents: List<ReserveLabEvent>,
         baselineMode: ReserveBaselineMode = ReserveBaselineMode.ROLLING_3,
         customMileageKmPerL: Double? = null,
-        fallbackMileageKmPerL: Double = 42.0
+        fallbackMileageKmPerL: Double = 42.0,
+        reserveCapacityLiters: Double = 0.0
     ): ReserveLabSummary {
         val vehicleEvents = allEvents.filter { it.vehicleName.equals(vehicleName, ignoreCase = true) }
         val sorted = sortChronological(vehicleEvents)
@@ -636,6 +643,19 @@ object ReserveLabStore {
         val expectedReserveOdo = if (finalAnchor != null && openLiters > 0.0) finalAnchor + expectedRangeKm else null
         val expectedLowOdo = if (finalAnchor != null && expectedReserveOdo != null) finalAnchor + expectedRangeKm * (1.0 - spreadRatio) else null
         val expectedHighOdo = if (finalAnchor != null && expectedReserveOdo != null) finalAnchor + expectedRangeKm * (1.0 + spreadRatio) else null
+        val isOnReserveOnly = finalAnchor != null && openLiters <= 0.0 && reserveCapacityLiters > 0.0
+        val expectedTankDryRangeKm = if (isOnReserveOnly) reserveCapacityLiters * activeRate else 0.0
+        val expectedTankDryOdo = if (isOnReserveOnly) finalAnchor!! + expectedTankDryRangeKm else null
+        val expectedTankDryLowOdo = if (isOnReserveOnly) {
+            finalAnchor!! + expectedTankDryRangeKm * (1.0 - spreadRatio)
+        } else {
+            null
+        }
+        val expectedTankDryHighOdo = if (isOnReserveOnly) {
+            finalAnchor!! + expectedTankDryRangeKm * (1.0 + spreadRatio)
+        } else {
+            null
+        }
 
         fun buildBreakdown(keySelector: (ReserveLabLap) -> String): List<ReserveLabBreakdownItem> =
             validLaps
@@ -670,6 +690,12 @@ object ReserveLabStore {
             expectedReserveOdo = expectedReserveOdo,
             expectedLowOdo = expectedLowOdo,
             expectedHighOdo = expectedHighOdo,
+            reserveCapacityLiters = reserveCapacityLiters,
+            isOnReserveOnly = isOnReserveOnly,
+            expectedTankDryRangeKm = expectedTankDryRangeKm,
+            expectedTankDryOdo = expectedTankDryOdo,
+            expectedTankDryLowOdo = expectedTankDryLowOdo,
+            expectedTankDryHighOdo = expectedTankDryHighOdo,
             weightedAvgMileage = weightedAvg,
             lastExactLap = lastValidLap,
             bestLap = bestLap,

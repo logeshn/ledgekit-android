@@ -88,4 +88,57 @@ class SplitBillsStoreTest {
         )
         assertTrue(html.contains("O&#39;Brien&#39;s Trip"))
     }
+
+    @Test
+    fun computeInsightsAggregatesPayersPatternsAndSettlementProgress() {
+        val group = SplitGroup(
+            name = "Kolli Hills",
+            members = listOf("You", "Sabari"),
+            expenses = listOf(
+                SplitExpenseItem(
+                    id = "e1",
+                    title = "Paniyaram",
+                    amount = 30.0,
+                    paidBy = "You",
+                    splitAmong = listOf("You", "Sabari"),
+                    dateMillis = 1_767_139_200_000L
+                ),
+                SplitExpenseItem(
+                    id = "e2",
+                    title = "Salavu Viji",
+                    amount = 650.0,
+                    paidBy = "Sabari",
+                    splitAmong = listOf("You"),
+                    dateMillis = 1_767_139_200_000L
+                ),
+                SplitExpenseItem(
+                    id = "e3",
+                    title = "Hotel",
+                    amount = 1000.0,
+                    paidBy = "Sabari",
+                    splitAmong = listOf("You", "Sabari"),
+                    customShares = mapOf("You" to 600.0, "Sabari" to 400.0),
+                    dateMillis = 1_767_052_800_000L
+                )
+            ),
+            settlements = listOf(
+                SplitSettlementRecord(fromMember = "You", toMember = "Sabari", amount = 500.0)
+            )
+        )
+
+        val insights = SplitBillsStore.computeInsights(group)
+        assertEquals(1680.0, insights.totalSpend, 0.01)
+        assertEquals(3, insights.expenseCount)
+        assertEquals(560.0, insights.avgPerExpense, 0.01)
+        assertEquals(840.0, insights.avgPerMember, 0.01)
+        assertEquals("Hotel", insights.largestExpense?.title)
+        assertEquals("Paniyaram", insights.smallestExpense?.title)
+        assertEquals("Sabari", insights.topPayer?.name)
+        assertEquals(2, insights.topPayer?.paidCount)
+        assertEquals(3, insights.splitPatterns.size)
+        assertEquals(2, insights.dailySpend.size)
+        assertEquals(500.0, insights.settledAmount, 0.01)
+        assertEquals(1, insights.settlementCount)
+        assertTrue(insights.settlementProgressPct in 1..99)
+    }
 }

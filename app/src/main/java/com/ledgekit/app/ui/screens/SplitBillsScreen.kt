@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.ui.components.formatINR
 import com.ledgekit.app.data.SplitBillsStore
+import com.ledgekit.app.data.SplitExpenseItem
 import com.ledgekit.app.data.SplitGroup
 import com.ledgekit.app.data.SplitLiveSyncClient
 import com.ledgekit.app.data.SplitPendingClaim
@@ -87,6 +88,7 @@ fun SplitBillsScreen(
     }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
     var showAddExpenseDialog by remember { mutableStateOf(false) }
+    var editingExpense by remember { mutableStateOf<SplitExpenseItem?>(null) }
     var showAddPersonDialog by remember { mutableStateOf(false) }
     var showShareDialog by remember { mutableStateOf(false) }
     var settlingTransfer by remember { mutableStateOf<SuggestedTransfer?>(null) }
@@ -99,6 +101,13 @@ fun SplitBillsScreen(
     }
     val summary = remember(selectedGroup) {
         selectedGroup?.let { SplitBillsStore.computeSummary(it) }
+    }
+    val groupInsights = remember(selectedGroup, summary) {
+        if (selectedGroup != null && summary != null) {
+            SplitBillsStore.computeInsights(selectedGroup, summary)
+        } else {
+            null
+        }
     }
     LaunchedEffect(selectedGroup?.id) {
         val gId = selectedGroup?.id
@@ -573,6 +582,18 @@ fun SplitBillsScreen(
                     }
                 }
 
+                // Group Insights Section
+                if (groupInsights != null && groupInsights.expenseCount > 0) {
+                    item(key = "insights_${selectedGroup.id}") {
+                        SplitGroupInsightsCard(
+                            groupId = selectedGroup.id,
+                            insights = groupInsights,
+                            currencySymbol = activeCurrencySymbol,
+                            onEditExpense = { exp -> editingExpense = exp }
+                        )
+                    }
+                }
+
                 // Shared Expenses List
                 item {
                     Text(
@@ -599,7 +620,9 @@ fun SplitBillsScreen(
                             shape = RoundedCornerShape(12.dp),
                             color = LedgeKitDesign.colors.surfacePrimary,
                             border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { editingExpense = exp }
                         ) {
                             Row(
                                 modifier = Modifier.padding(12.dp),
@@ -621,7 +644,7 @@ fun SplitBillsScreen(
                                 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
                                         formatINR(exp.amount, activeCurrencySymbol),
@@ -629,6 +652,12 @@ fun SplitBillsScreen(
                                         fontSize = LedgeKitTextStyles.Body6.fontSize,
                                         fontWeight = FontWeight.SemiBold
                                     )
+                                    IconButton(
+                                        onClick = { editingExpense = exp },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit", tint = LedgeKitDesign.colors.textSecondary, modifier = Modifier.size(16.dp))
+                                    }
                                     IconButton(
                                         onClick = {
                                             val updated = selectedGroup.copy(
@@ -671,6 +700,27 @@ fun SplitBillsScreen(
                 val updated = selectedGroup.copy(expenses = selectedGroup.expenses + item)
                 scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, updated) }
                 showAddExpenseDialog = false
+            }
+        )
+    }
+
+    // Edit Expense Dialog
+    val activeEditExpense = editingExpense
+    if (activeEditExpense != null && selectedGroup != null) {
+        AddSplitExpenseDialog(
+            group = selectedGroup,
+            currencySymbol = activeCurrencySymbol,
+            editingExpense = activeEditExpense,
+            onDismiss = { editingExpense = null },
+            onSave = { updatedItem ->
+                val updated = selectedGroup.copy(
+                    expenses = selectedGroup.expenses.map {
+                        if (it.id == updatedItem.id) updatedItem else it
+                    }
+                )
+                scope.launch { groups = SplitBillsStore.upsertGroupSuspend(context, updated) }
+                editingExpense = null
+                Toast.makeText(context, "Updated expense", Toast.LENGTH_SHORT).show()
             }
         )
     }

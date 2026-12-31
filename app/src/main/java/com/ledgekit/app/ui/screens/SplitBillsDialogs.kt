@@ -59,6 +59,7 @@ import com.ledgekit.app.data.DateTimeFormatters
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import java.util.UUID
 import kotlin.math.abs
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
 import com.ledgekit.app.ui.components.ledgeKitPrimaryButtonColors
@@ -569,23 +570,59 @@ internal enum class SplitMode(val label: String) {
 internal fun AddSplitExpenseDialog(
     group: SplitGroup,
     currencySymbol: String = "₹",
+    editingExpense: SplitExpenseItem? = null,
     onDismiss: () -> Unit,
     onSave: (SplitExpenseItem) -> Unit
 ) {
     val context = LocalContext.current
-    var title by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var selectedDateMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var showExpenseDatePicker by remember { mutableStateOf(false) }
-    var paidBy by remember { mutableStateOf(group.members.firstOrNull() ?: "You") }
-    var splitMode by remember { mutableStateOf(SplitMode.EQUAL) }
-    var selectedMembers by remember { mutableStateOf(group.members.toSet()) }
-    var exactInputs by remember(group.members) {
-        mutableStateOf(group.members.associateWith { "" })
+    val isEditing = editingExpense != null
+    var title by remember(editingExpense?.id) { mutableStateOf(editingExpense?.title.orEmpty()) }
+    var amountText by remember(editingExpense?.id) {
+        mutableStateOf(editingExpense?.amount?.takeIf { it > 0.0 }?.let { Money.formatEditable(it) }.orEmpty())
     }
-    var percentInputs by remember(group.members) {
-        val equalPct = if (group.members.isNotEmpty()) 100.0 / group.members.size else 100.0
-        mutableStateOf(group.members.associateWith { String.format(Locale.US, "%.1f", equalPct) })
+    var selectedDateMillis by remember(editingExpense?.id) {
+        mutableLongStateOf(editingExpense?.dateMillis ?: System.currentTimeMillis())
+    }
+    var showExpenseDatePicker by remember { mutableStateOf(false) }
+    var paidBy by remember(editingExpense?.id, group.members) {
+        val initialPayer = editingExpense?.paidBy?.takeIf { it in group.members }
+            ?: group.members.firstOrNull()
+            ?: "You"
+        mutableStateOf(initialPayer)
+    }
+    var splitMode by remember(editingExpense?.id) {
+        mutableStateOf(if (editingExpense?.customShares?.isNotEmpty() == true) SplitMode.EXACT else SplitMode.EQUAL)
+    }
+    var selectedMembers by remember(editingExpense?.id, group.members) {
+        val initialMembers = editingExpense?.splitAmong
+            ?.filter { it in group.members }
+            ?.toSet()
+            ?.takeIf { it.isNotEmpty() }
+            ?: group.members.toSet()
+        mutableStateOf(initialMembers)
+    }
+    var exactInputs by remember(editingExpense?.id, group.members) {
+        mutableStateOf(
+            group.members.associateWith { m ->
+                editingExpense?.customShares?.get(m)?.takeIf { it > 0.0 }?.let { Money.formatEditable(it) }.orEmpty()
+            }
+        )
+    }
+    var percentInputs by remember(editingExpense?.id, group.members) {
+        val initPcts = if (
+            editingExpense != null &&
+            editingExpense.amount > 0.0 &&
+            editingExpense.customShares.isNotEmpty()
+        ) {
+            group.members.associateWith { m ->
+                val share = editingExpense.customShares[m] ?: 0.0
+                String.format(Locale.US, "%.1f", (share / editingExpense.amount) * 100.0)
+            }
+        } else {
+            val equalPct = if (group.members.isNotEmpty()) 100.0 / group.members.size else 100.0
+            group.members.associateWith { String.format(Locale.US, "%.1f", equalPct) }
+        }
+        mutableStateOf(initPcts)
     }
 
     val totalAmount = amountText.toDoubleOrNull() ?: 0.0
@@ -595,7 +632,7 @@ internal fun AddSplitExpenseDialog(
         containerColor = LedgeKitDesign.colors.surfacePrimary,
         titleContentColor = LedgeKitDesign.colors.textPrimary,
         textContentColor = LedgeKitDesign.colors.textSecondary,
-        title = { Text("Add Shared Expense", fontWeight = FontWeight.SemiBold) },
+        title = { Text(if (isEditing) "Edit Shared Expense" else "Add Shared Expense", fontWeight = FontWeight.SemiBold) },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -927,11 +964,13 @@ internal fun AddSplitExpenseDialog(
                             }
                             onSave(
                                 SplitExpenseItem(
+                                    id = editingExpense?.id ?: UUID.randomUUID().toString(),
                                     title = title.trim(),
                                     amount = amt,
                                     paidBy = paidBy,
                                     dateMillis = selectedDateMillis,
-                                    splitAmong = selectedMembers.toList()
+                                    splitAmong = selectedMembers.toList(),
+                                    note = editingExpense?.note.orEmpty()
                                 )
                             )
                         }
@@ -950,12 +989,14 @@ internal fun AddSplitExpenseDialog(
                             }
                             onSave(
                                 SplitExpenseItem(
+                                    id = editingExpense?.id ?: UUID.randomUUID().toString(),
                                     title = title.trim(),
                                     amount = amt,
                                     paidBy = paidBy,
                                     dateMillis = selectedDateMillis,
                                     splitAmong = shares.keys.toList(),
-                                    customShares = shares
+                                    customShares = shares,
+                                    note = editingExpense?.note.orEmpty()
                                 )
                             )
                         }
@@ -975,12 +1016,14 @@ internal fun AddSplitExpenseDialog(
                             val shares = pcts.mapValues { (_, p) -> amt * (p / 100.0) }
                             onSave(
                                 SplitExpenseItem(
+                                    id = editingExpense?.id ?: UUID.randomUUID().toString(),
                                     title = title.trim(),
                                     amount = amt,
                                     paidBy = paidBy,
                                     dateMillis = selectedDateMillis,
                                     splitAmong = shares.keys.toList(),
-                                    customShares = shares
+                                    customShares = shares,
+                                    note = editingExpense?.note.orEmpty()
                                 )
                             )
                         }
@@ -989,7 +1032,7 @@ internal fun AddSplitExpenseDialog(
                 colors = ledgeKitPrimaryButtonColors(),
                 shape = LedgeKitButtonShape
             ) {
-                Text("Add")
+                Text(if (isEditing) "Save" else "Add")
             }
         },
         dismissButton = {

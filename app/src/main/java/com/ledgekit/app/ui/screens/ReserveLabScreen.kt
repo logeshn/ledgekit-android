@@ -423,29 +423,36 @@ internal fun ExpectedReserveHeroBanner(
 ) {
     val liveOdo = liveOdoInput.toDoubleOrNull()
     val anchorOdo = summary.anchorOdo
+    val isTankDryMode = summary.isOnReserveOnly &&
+        summary.expectedTankDryOdo != null &&
+        summary.expectedTankDryRangeKm > 0.0
+    val activeRangeKm = if (isTankDryMode) summary.expectedTankDryRangeKm else summary.expectedRangeKm
+    val activeTargetOdo = if (isTankDryMode) summary.expectedTankDryOdo else summary.expectedReserveOdo
+    val activeLowOdo = if (isTankDryMode) summary.expectedTankDryLowOdo else summary.expectedLowOdo
+    val activeHighOdo = if (isTankDryMode) summary.expectedTankDryHighOdo else summary.expectedHighOdo
     val runDone = if (liveOdo != null && anchorOdo != null && liveOdo >= anchorOdo) {
         liveOdo - anchorOdo
     } else 0.0
-    val kmLeftExact = if (summary.expectedRangeKm > 0.0) {
-        max(0.0, summary.expectedRangeKm - runDone)
+    val kmLeftExact = if (activeRangeKm > 0.0) {
+        max(0.0, activeRangeKm - runDone)
     } else null
-    val progressPct = if (summary.expectedRangeKm > 0.0) {
-        ((runDone / summary.expectedRangeKm) * 100.0).roundToInt().coerceIn(0, 100)
+    val progressPct = if (activeRangeKm > 0.0) {
+        ((runDone / activeRangeKm) * 100.0).roundToInt().coerceIn(0, 100)
     } else 0
-    val remainingFraction = if (summary.expectedRangeKm > 0.0) {
+    val remainingFraction = if (activeRangeKm > 0.0) {
         (1f - (progressPct / 100f)).coerceIn(0.05f, 1f)
     } else 0f
     val barColor = when {
         progressPct >= 85 -> CoreColors.Red200
-        progressPct >= 65 -> CoreColors.Yellow300
+        isTankDryMode || progressPct >= 65 -> CoreColors.Yellow300
         else -> HeroMint
     }
-    val chipBg = if (progressPct >= 80) {
+    val chipBg = if (isTankDryMode || progressPct >= 80) {
         CoreColors.Yellow500.copy(alpha = 0.30f)
     } else {
         CoreColors.Grayscale00.copy(alpha = 0.16f)
     }
-    val chipBorder = if (progressPct >= 80) {
+    val chipBorder = if (isTankDryMode || progressPct >= 80) {
         CoreColors.Yellow300.copy(alpha = 0.55f)
     } else {
         CoreColors.Grayscale00.copy(alpha = 0.22f)
@@ -469,9 +476,9 @@ internal fun ExpectedReserveHeroBanner(
                 verticalAlignment = Alignment.Top
             ) {
                 val expectedOdoText = when {
-                    summary.expectedLowOdo != null && summary.expectedHighOdo != null ->
-                        "${fmtInt(summary.expectedLowOdo.roundToInt().toDouble())} – ${fmtInt(summary.expectedHighOdo.roundToInt().toDouble())}"
-                    summary.expectedReserveOdo != null -> "~${fmtInt(summary.expectedReserveOdo.roundToInt().toDouble())}"
+                    activeLowOdo != null && activeHighOdo != null ->
+                        "${fmtInt(activeLowOdo.roundToInt().toDouble())} – ${fmtInt(activeHighOdo.roundToInt().toDouble())}"
+                    activeTargetOdo != null -> "~${fmtInt(activeTargetOdo.roundToInt().toDouble())}"
                     else -> "—"
                 }
                 Column(
@@ -479,7 +486,7 @@ internal fun ExpectedReserveHeroBanner(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Expected reserve",
+                        text = if (isTankDryMode) "Expected tank dry" else "Expected reserve",
                         color = CoreColors.Grayscale00.copy(alpha = 0.84f),
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.Medium,
@@ -498,7 +505,7 @@ internal fun ExpectedReserveHeroBanner(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (summary.expectedReserveOdo != null) {
+                        if (activeTargetOdo != null) {
                             Text(
                                 text = "km",
                                 color = CoreColors.Grayscale00.copy(alpha = 0.86f),
@@ -509,8 +516,13 @@ internal fun ExpectedReserveHeroBanner(
                         }
                     }
                     if (kmLeftExact != null) {
+                        val subtitleText = if (isTankDryMode) {
+                            "~${fmtDec(kmLeftExact, 1)} km left · ${fmtDec(summary.reserveCapacityLiters, 1)} L reserve @ ${fmtDec(summary.activeMileageKmPerL, 1)} km/L"
+                        } else {
+                            "~${fmtDec(kmLeftExact, 1)} km left · ${fmtDec(summary.openLiters, 2)} L @ ${fmtDec(summary.activeMileageKmPerL, 1)} km/L"
+                        }
                         Text(
-                            text = "~${fmtDec(kmLeftExact, 1)} km left · ${fmtDec(summary.openLiters, 2)} L @ ${fmtDec(summary.activeMileageKmPerL, 1)} km/L",
+                            text = subtitleText,
                             color = CoreColors.Grayscale00.copy(alpha = 0.90f),
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             fontWeight = FontWeight.Medium,
@@ -528,7 +540,9 @@ internal fun ExpectedReserveHeroBanner(
                 ) {
                     Text(
                         text = when {
-                            summary.expectedRangeKm <= 0.0 -> "Waiting for fill"
+                            activeRangeKm <= 0.0 -> "Waiting for fill"
+                            isTankDryMode && progressPct >= 85 -> "Tank dry soon"
+                            isTankDryMode -> "On reserve · $progressPct%"
                             progressPct >= 85 -> "Reserve soon"
                             else -> "$progressPct% used"
                         },
@@ -571,7 +585,7 @@ internal fun ExpectedReserveHeroBanner(
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "Target ~${summary.expectedReserveOdo?.let { fmtInt(it) + " km" } ?: "—"}",
+                        text = "Target ~${activeTargetOdo?.let { fmtInt(it) + " km" } ?: "—"}",
                         color = CoreColors.Grayscale00.copy(alpha = 0.92f),
                         fontSize = LedgeKitTextStyles.Caption5.fontSize,
                         fontWeight = FontWeight.Medium
@@ -927,19 +941,26 @@ internal fun ReserveLabTabContent(
                         }
                     }
                 } else {
-                    // Compact Expected Reserve Strip (taps straight to Overview for live odo check)
-                    if (summary.expectedReserveOdo != null && summary.expectedRangeKm > 0.0) {
+                    // Compact Expected Reserve / Expected Tank Dry Strip (taps straight to Overview for live odo check)
+                    val isTankDryStrip = summary.isOnReserveOnly &&
+                        summary.expectedTankDryOdo != null &&
+                        summary.expectedTankDryRangeKm > 0.0
+                    val stripTargetOdo = if (isTankDryStrip) summary.expectedTankDryOdo else summary.expectedReserveOdo
+                    val stripRangeKm = if (isTankDryStrip) summary.expectedTankDryRangeKm else summary.expectedRangeKm
+                    val stripLowOdo = if (isTankDryStrip) summary.expectedTankDryLowOdo else summary.expectedLowOdo
+                    val stripHighOdo = if (isTankDryStrip) summary.expectedTankDryHighOdo else summary.expectedHighOdo
+                    if (stripTargetOdo != null && stripRangeKm > 0.0) {
                         item(key = "lab_expected_reserve_strip") {
                             val liveOdoVal = liveOdoInput.toDoubleOrNull()
                             val anchorVal = summary.anchorOdo
                             val runDoneVal = if (liveOdoVal != null && anchorVal != null && liveOdoVal >= anchorVal) {
                                 liveOdoVal - anchorVal
                             } else 0.0
-                            val kmLeftVal = max(0.0, summary.expectedRangeKm - runDoneVal)
-                            val rangeText = if (summary.expectedLowOdo != null && summary.expectedHighOdo != null) {
-                                "${fmtInt(summary.expectedLowOdo.roundToInt().toDouble())} – ${fmtInt(summary.expectedHighOdo.roundToInt().toDouble())} km"
+                            val kmLeftVal = max(0.0, stripRangeKm - runDoneVal)
+                            val rangeText = if (stripLowOdo != null && stripHighOdo != null) {
+                                "${fmtInt(stripLowOdo.roundToInt().toDouble())} – ${fmtInt(stripHighOdo.roundToInt().toDouble())} km"
                             } else {
-                                "~${fmtInt(summary.expectedReserveOdo.roundToInt().toDouble())} km"
+                                "~${fmtInt(stripTargetOdo.roundToInt().toDouble())} km"
                             }
                             Box(
                                 modifier = Modifier
@@ -970,10 +991,10 @@ internal fun ReserveLabTabContent(
                                                 modifier = Modifier
                                                     .size(6.dp)
                                                     .clip(CircleShape)
-                                                    .background(HeroMint)
+                                                    .background(if (isTankDryStrip) CoreColors.Yellow300 else HeroMint)
                                             )
                                             Text(
-                                                text = "Expected reserve",
+                                                text = if (isTankDryStrip) "Expected tank dry" else "Expected reserve",
                                                 color = CoreColors.Grayscale00.copy(alpha = 0.84f),
                                                 fontSize = LedgeKitTextStyles.Micro.fontSize,
                                                 fontWeight = FontWeight.Medium,
@@ -1094,6 +1115,7 @@ internal fun ReserveLabTabContent(
                             hasAnchorOdo = summary.anchorOdo != null,
                             openLiters = summary.openLiters,
                             expectedReserveOdo = summary.expectedReserveOdo,
+                            expectedTankDryOdo = summary.expectedTankDryOdo,
                             currencySymbol = currencySymbol,
                             dateFmt = dateFmt,
                             existingFuelEntryIds = existingFuelEntryIds,
@@ -2028,6 +2050,7 @@ private fun ReserveLabUnifiedTimelineCard(
     hasAnchorOdo: Boolean,
     openLiters: Double,
     expectedReserveOdo: Double? = null,
+    expectedTankDryOdo: Double? = null,
     currencySymbol: String,
     dateFmt: SimpleDateFormat,
     existingFuelEntryIds: Set<String>,
@@ -2049,7 +2072,8 @@ private fun ReserveLabUnifiedTimelineCard(
                 TimelineOpenCycleRow(
                     pal = pal,
                     openLiters = openLiters,
-                    expectedReserveOdo = expectedReserveOdo
+                    expectedReserveOdo = expectedReserveOdo,
+                    expectedTankDryOdo = expectedTankDryOdo
                 )
             }
 
@@ -2118,13 +2142,17 @@ private fun ReserveLabUnifiedTimelineCard(
 private fun TimelineOpenCycleRow(
     pal: MileagePalette,
     openLiters: Double,
-    expectedReserveOdo: Double? = null
+    expectedReserveOdo: Double? = null,
+    expectedTankDryOdo: Double? = null
 ) {
     val targetSuffix = expectedReserveOdo?.let { " (~${fmtInt(it.roundToInt().toDouble())} km)" }.orEmpty()
-    val label = if (openLiters > 0.0) {
-        "Current cycle · ${fmtDec(openLiters, 2)} L added · waiting for next reserve$targetSuffix"
-    } else {
-        "Current cycle · waiting for fuel & next reserve"
+    val label = when {
+        openLiters > 0.0 ->
+            "Current cycle · ${fmtDec(openLiters, 2)} L added · waiting for next reserve$targetSuffix"
+        expectedTankDryOdo != null ->
+            "Current cycle · on reserve · tank dry ~${fmtInt(expectedTankDryOdo.roundToInt().toDouble())} km"
+        else ->
+            "Current cycle · waiting for fuel & next reserve"
     }
     val openDotColor = LedgeKitDesign.colors.textSecondary
     val openLineColor = LedgeKitDesign.colors.textTertiary

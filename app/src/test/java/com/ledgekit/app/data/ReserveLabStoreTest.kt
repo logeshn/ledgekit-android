@@ -2,6 +2,7 @@ package com.ledgekit.app.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -195,5 +196,53 @@ class ReserveLabStoreTest {
         assertEquals(2.78, lap.liters, 0.01)
         assertEquals(listOf(1.85, 0.93), lap.fillLitersBreakdown)
         assertEquals(46.76, lap.mileageKmPerL, 0.05)
+    }
+
+    @Test
+    fun computesExpectedTankDryWhenOnlyReserveHitIsLogged() {
+        val reserveOnly = listOf(
+            ReserveLabEvent(
+                id = "r0",
+                vehicleName = "My Bike",
+                type = ReserveLabEventType.RESERVE_HIT,
+                odometerKm = 74500.0,
+                timestampMs = 1L
+            )
+        )
+        val drySummary = ReserveLabStore.computeSummary(
+            vehicleName = "My Bike",
+            allEvents = reserveOnly,
+            fallbackMileageKmPerL = 42.0,
+            reserveCapacityLiters = 2.0
+        )
+        assertTrue(drySummary.isOnReserveOnly)
+        assertNull(drySummary.expectedReserveOdo)
+        assertEquals(84.0, drySummary.expectedTankDryRangeKm, 0.01)
+        val midDry = requireNotNull(drySummary.expectedTankDryOdo)
+        val lowDry = requireNotNull(drySummary.expectedTankDryLowOdo)
+        val highDry = requireNotNull(drySummary.expectedTankDryHighOdo)
+        assertEquals(74584.0, midDry, 0.01)
+        assertTrue(lowDry < midDry)
+        assertTrue(midDry < highDry)
+
+        val withFill = reserveOnly + ReserveLabEvent(
+            id = "f1",
+            vehicleName = "My Bike",
+            type = ReserveLabEventType.FILL_UP,
+            odometerKm = 74502.0,
+            timestampMs = 2L,
+            amountInr = 200.0,
+            pricePerLiter = 100.0,
+            liters = 2.0
+        )
+        val fillSummary = ReserveLabStore.computeSummary(
+            vehicleName = "My Bike",
+            allEvents = withFill,
+            fallbackMileageKmPerL = 42.0,
+            reserveCapacityLiters = 2.0
+        )
+        assertFalse(fillSummary.isOnReserveOnly)
+        assertNull(fillSummary.expectedTankDryOdo)
+        assertEquals(74584.0, requireNotNull(fillSummary.expectedReserveOdo), 0.01)
     }
 }
