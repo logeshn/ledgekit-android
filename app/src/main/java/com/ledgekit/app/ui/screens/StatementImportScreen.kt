@@ -158,8 +158,10 @@ fun StatementImportScreen(
     var selectedSmsRange by remember { mutableStateOf(SmsTimeRange.THREE_MONTHS) }
     var selectedSourceApp by remember { mutableStateOf<String?>(null) }
     var discardedEntries by remember(context) { mutableStateOf(ExtractDiscardedStore.loadAll(context)) }
+    var hiddenEntries by remember(context) { mutableStateOf(ExtractDiscardedStore.loadHidden(context)) }
     var activeTab by remember { mutableStateOf(ExtractViewTab.REVIEW) }
     var selectedDiscardedFingerprints by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedHiddenFingerprints by remember { mutableStateOf<Set<String>>(emptySet()) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(context, discardedEntries) {
@@ -271,10 +273,103 @@ fun StatementImportScreen(
         }
     }
 
+    fun unhideItems(targets: List<DiscardedExtractEntry>, showUndo: Boolean = true) {
+        if (targets.isEmpty()) return
+        val fps = targets.mapTo(HashSet()) { it.fingerprint }
+        hiddenEntries = ExtractDiscardedStore.unhideByFingerprints(context, fps)
+        selectedHiddenFingerprints = selectedHiddenFingerprints - fps
+        scope.launch {
+            val restoredParsed = targets.map { ExtractDiscardedStore.toParsedStatementEntry(it) }
+            val reconciled = withContext(Dispatchers.Default) {
+                StatementImportReconciler.reconcile(
+                    entries = restoredParsed,
+                    existingTransactions = existingTransactions,
+                    categories = categories,
+                    associatedTitles = associatedTitles,
+                    wallets = wallets,
+                    defaultWalletId = globalWalletId
+                )
+            }
+            val existingIds = items.mapTo(HashSet()) { it.entry.id }
+            val existingFps = items.mapTo(HashSet()) { ExtractDiscardedStore.fingerprintFor(it.entry) }
+            val fresh = reconciled.filter {
+                it.entry.id !in existingIds && ExtractDiscardedStore.fingerprintFor(it.entry) !in existingFps
+            }
+            if (fresh.isNotEmpty()) {
+                items = (fresh + items).sortedByDescending { it.entry.dateMillis }
+            }
+            if (hiddenEntries.isEmpty() && activeTab == ExtractViewTab.HIDDEN) {
+                activeTab = ExtractViewTab.REVIEW
+            }
+            if (showUndo) {
+                snackbarHostState.showSnackbar(
+                    message = if (targets.size == 1) {
+                        "Unhid \"${targets.first().title}\""
+                    } else {
+                        "Unhid ${targets.size} records"
+                    },
+                    duration = SnackbarDuration.Short
+                )
+            }
+        }
+    }
+
+    fun hideReviewItems(targets: List<ReviewableStatementItem>) {
+        if (targets.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val snapshots = targets.map { item ->
+            ExtractDiscardedStore.fromParsedEntry(
+                entry = item.entry,
+                displayTitle = item.editedTitle,
+                displayType = item.selectedType,
+                discardedAtMillis = now
+            )
+        }
+        val targetIds = targets.mapTo(HashSet()) { it.entry.id }
+        hiddenEntries = ExtractDiscardedStore.hideItems(context, snapshots)
+        discardedEntries = ExtractDiscardedStore.loadAll(context)
+        items = items.filterNot { it.entry.id in targetIds }
+        val liveIdsToClear = targets.mapNotNull { item ->
+            item.entry.id.takeIf { it.startsWith("live_") }?.removePrefix("live_")
+        }.toSet()
+        if (liveIdsToClear.isNotEmpty()) {
+            UpiNotificationCaptureStore.removeByIds(context, liveIdsToClear)
+            loadedLiveIds = loadedLiveIds - liveIdsToClear
+        }
+        scope.launch {
+            snackbarHostState.showSnackbar(
+                message = if (targets.size == 1) {
+                    "Moved \"${targets.first().editedTitle}\" to Hidden"
+                } else {
+                    "Moved ${targets.size} records to Hidden"
+                },
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+
+    fun hideDiscardedItems(targets: List<DiscardedExtractEntry>) {
+        if (targets.isEmpty()) return
+        val fps = targets.mapTo(HashSet()) { it.fingerprint }
+        hiddenEntries = ExtractDiscardedStore.hideItems(context, targets)
+        discardedEntries = ExtractDiscardedStore.loadAll(context)
+        selectedDiscardedFingerprints = selectedDiscardedFingerprints - fps
+        scope.launch {
+            snackbarHostState.showSnackbar(
+                message = if (targets.size == 1) {
+                    "Moved \"${targets.first().title}\" to Hidden"
+                } else {
+                    "Moved ${targets.size} discarded records to Hidden"
+                },
+                duration = SnackbarDuration.Short
+            )
+        }
+    }
+
     fun processParsedText(rawText: String, fileName: String?, ocrFallback: Boolean = false) {
         scope.launch {
             isParsing = true
-            val discardedFps = ExtractDiscardedStore.loadFingerprints(context)
+            val discardedFps = ExtractDiscardedStore.loadSuppressedFingerprints(context)
             val (parsed, reconciled) = withContext(Dispatchers.Default) {
                 val parseRes = StatementImportParser.parseStatementText(rawText, fileName)
                 val activeEntries = ExtractDiscardedStore.filterOutDiscarded(parseRes.entries, discardedFps)
@@ -310,7 +405,7 @@ fun StatementImportScreen(
         scope.launch {
             isParsing = true
             parsingStatusMessage = "Scanning ${range.displayLabel.lowercase()} SMS on-device…"
-            val discardedFps = ExtractDiscardedStore.loadFingerprints(context)
+            val discardedFps = ExtractDiscardedStore.loadSuppressedFingerprints(context)
             val (scanRes, reconciled) = withContext(Dispatchers.IO) {
                 val scan = SmsInboxExtractor.readSmsEntries(context, range)
                 val activeEntries = ExtractDiscardedStore.filterOutDiscarded(scan.entries, discardedFps)
@@ -352,7 +447,7 @@ fun StatementImportScreen(
     fun loadLiveCapturedEntries(entries: List<ParsedStatementEntry>, ids: Set<String>) {
         scope.launch {
             isParsing = true
-            val discardedFps = ExtractDiscardedStore.loadFingerprints(context)
+            val discardedFps = ExtractDiscardedStore.loadSuppressedFingerprints(context)
             val (discardedLiveEntries, activeEntries) = entries.partition {
                 ExtractDiscardedStore.fingerprintFor(it) in discardedFps
             }
@@ -430,7 +525,7 @@ fun StatementImportScreen(
                     accessToken = accessToken,
                     lookbackDays = lookbackDays
                 )
-                val discardedFps = ExtractDiscardedStore.loadFingerprints(context)
+                val discardedFps = ExtractDiscardedStore.loadSuppressedFingerprints(context)
                 val activeEntries = ExtractDiscardedStore.filterOutDiscarded(result.entries, discardedFps)
                 val reconciled = withContext(Dispatchers.Default) {
                     StatementImportReconciler.reconcile(
@@ -748,13 +843,23 @@ fun StatementImportScreen(
         },
         bottomBar = {
             val currencySym = walletMap[globalWalletId]?.currencySymbol ?: "₹"
-            if (activeTab == ExtractViewTab.DISCARDED && discardedEntries.isNotEmpty()) {
+            if (activeTab == ExtractViewTab.HIDDEN && hiddenEntries.isNotEmpty()) {
+                val selectedHidden = hiddenEntries.filter { it.fingerprint in selectedHiddenFingerprints }
+                DiscardedBottomBar(
+                    selectedCount = selectedHidden.size,
+                    selectedTotalPaise = selectedHidden.sumOf { it.amountPaise },
+                    currencySymbol = currencySym,
+                    onRestoreSelected = { unhideItems(selectedHidden) },
+                    primaryActionLabel = "Unhide"
+                )
+            } else if (activeTab == ExtractViewTab.DISCARDED && discardedEntries.isNotEmpty()) {
                 val selectedDiscarded = discardedEntries.filter { it.fingerprint in selectedDiscardedFingerprints }
                 DiscardedBottomBar(
                     selectedCount = selectedDiscarded.size,
                     selectedTotalPaise = selectedDiscarded.sumOf { it.amountPaise },
                     currencySymbol = currencySym,
-                    onRestoreSelected = { restoreDiscardedItems(selectedDiscarded) }
+                    onRestoreSelected = { restoreDiscardedItems(selectedDiscarded) },
+                    onHideSelected = { hideDiscardedItems(selectedDiscarded) }
                 )
             } else if (activeTab == ExtractViewTab.REVIEW && items.isNotEmpty()) {
                 val selectedTotalPaise = selectedItems.sumOf { it.entry.amountPaise }
@@ -784,6 +889,31 @@ fun StatementImportScreen(
                             )
                         }
                         if (selectedItems.isNotEmpty()) {
+                            Surface(
+                                onClick = { hideReviewItems(selectedItems) },
+                                shape = LedgeKitButtonShape,
+                                color = LedgeKitDesign.colors.surfaceSecondary,
+                                border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.VisibilityOff,
+                                        contentDescription = "Hide selected",
+                                        tint = LedgeKitDesign.colors.textPrimary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "Hide",
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = LedgeKitDesign.colors.textPrimary
+                                    )
+                                }
+                            }
                             Surface(
                                 onClick = { discardReviewItems(selectedItems) },
                                 shape = LedgeKitButtonShape,
@@ -886,6 +1016,61 @@ fun StatementImportScreen(
                 }
             }
 
+            activeTab == ExtractViewTab.HIDDEN -> {
+                val currencySym = walletMap[globalWalletId]?.currencySymbol ?: "₹"
+                val allHiddenSelected = hiddenEntries.isNotEmpty() &&
+                    hiddenEntries.all { it.fingerprint in selectedHiddenFingerprints }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        ExtractReviewDiscardedTabs(
+                            activeTab = activeTab,
+                            reviewCount = items.size,
+                            discardedCount = discardedEntries.size,
+                            hiddenCount = hiddenEntries.size,
+                            onSelectTab = { activeTab = it }
+                        )
+                    }
+                    item {
+                        HiddenEntriesBanner(
+                            hiddenCount = hiddenEntries.size,
+                            allSelected = allHiddenSelected,
+                            onToggleSelectAll = {
+                                selectedHiddenFingerprints = if (allHiddenSelected) {
+                                    emptySet()
+                                } else {
+                                    hiddenEntries.mapTo(HashSet()) { it.fingerprint }
+                                }
+                            },
+                            onUnhideAll = { unhideItems(hiddenEntries) }
+                        )
+                    }
+                    if (hiddenEntries.isEmpty()) {
+                        item { HiddenEmptyCard() }
+                    } else {
+                        items(hiddenEntries, key = { it.fingerprint }) { entry ->
+                            val isSelected = entry.fingerprint in selectedHiddenFingerprints
+                            DiscardedEntryCard(
+                                entry = entry,
+                                isSelected = isSelected,
+                                currencySymbol = currencySym,
+                                onToggleSelect = { checked ->
+                                    selectedHiddenFingerprints = if (checked) {
+                                        selectedHiddenFingerprints + entry.fingerprint
+                                    } else {
+                                        selectedHiddenFingerprints - entry.fingerprint
+                                    }
+                                },
+                                onRestore = { unhideItems(listOf(entry)) }
+                            )
+                        }
+                    }
+                }
+            }
+
             activeTab == ExtractViewTab.DISCARDED -> {
                 val currencySym = walletMap[globalWalletId]?.currencySymbol ?: "₹"
                 val allDiscardedSelected = discardedEntries.isNotEmpty() &&
@@ -900,6 +1085,7 @@ fun StatementImportScreen(
                             activeTab = activeTab,
                             reviewCount = items.size,
                             discardedCount = discardedEntries.size,
+                            hiddenCount = hiddenEntries.size,
                             onSelectTab = { activeTab = it }
                         )
                     }
@@ -943,11 +1129,12 @@ fun StatementImportScreen(
 
             items.isEmpty() -> {
                 Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    if (discardedEntries.isNotEmpty()) {
+                    if (discardedEntries.isNotEmpty() || hiddenEntries.isNotEmpty()) {
                         ExtractReviewDiscardedTabs(
                             activeTab = activeTab,
                             reviewCount = 0,
                             discardedCount = discardedEntries.size,
+                            hiddenCount = hiddenEntries.size,
                             onSelectTab = { activeTab = it },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
@@ -982,6 +1169,7 @@ fun StatementImportScreen(
                             activeTab = activeTab,
                             reviewCount = items.size,
                             discardedCount = discardedEntries.size,
+                            hiddenCount = hiddenEntries.size,
                             onSelectTab = { activeTab = it }
                         )
                     }

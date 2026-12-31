@@ -21,7 +21,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
@@ -45,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.CategoryEntity
+import com.ledgekit.app.data.CategoryIconPack
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.ui.components.CategoryIconBadge
@@ -66,7 +69,9 @@ internal fun AddTransactionCategoryPicker(
     categorySearch: String,
     onCategorySearchChange: (String) -> Unit,
     onPickCategory: (Long) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onAddCategory: ((String, Long?, Boolean, Long, String?, (Long) -> Unit) -> Unit)? = null,
+    onUpdateCategory: ((CategoryEntity) -> Unit)? = null
 ) {
     val cs = LedgeKitDesign.colors
     val canvasBg = if (cs.isDark) cs.background else EditSheetPalette.CanvasLight
@@ -78,6 +83,9 @@ internal fun AddTransactionCategoryPicker(
 
     val activeParentId = categoryById[selectedCategoryId]?.parentCategoryId ?: selectedCategoryId
     var expandedParentId by remember(activeParentId) { mutableStateOf<Long?>(activeParentId) }
+    var showInlineCatEditor by remember { mutableStateOf(false) }
+    var editingInlineCat by remember { mutableStateOf<CategoryEntity?>(null) }
+    var preselectedInlineParentId by remember { mutableStateOf<Long?>(null) }
 
     val searchQ = categorySearch.trim()
     val childrenByParent = remember(filteredCats) {
@@ -153,6 +161,46 @@ internal fun AddTransactionCategoryPicker(
                 letterSpacing = LedgeKitLetterSpacing.Snug,
                 modifier = Modifier.weight(1f)
             )
+            if (onUpdateCategory != null && categoryById[selectedCategoryId] != null) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = chipIdleBg,
+                    modifier = Modifier.clickable {
+                        editingInlineCat = categoryById[selectedCategoryId]
+                        preselectedInlineParentId = editingInlineCat?.parentCategoryId
+                        showInlineCatEditor = true
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit category", tint = ink, modifier = Modifier.size(14.dp))
+                        Text("Edit", color = ink, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (onAddCategory != null) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = EditSheetPalette.Cobalt,
+                    modifier = Modifier.clickable {
+                        editingInlineCat = null
+                        preselectedInlineParentId = null
+                        showInlineCatEditor = true
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = "Add category", tint = CoreColors.Grayscale00, modifier = Modifier.size(15.dp))
+                        Text("New", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Micro.fontSize, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
         }
 
         Column(
@@ -195,6 +243,103 @@ internal fun AddTransactionCategoryPicker(
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
+
+            // Inline "+ Add <typed>" quick-create card with live 3D icon preview when search has no exact match
+            val exactMatchExists = remember(filteredCats, searchQ) {
+                searchQ.isNotBlank() && filteredCats.any { it.name.equals(searchQ, ignoreCase = true) }
+            }
+            if (onAddCategory != null && searchQ.isNotBlank() && !exactMatchExists) {
+                val previewIconKey = remember(searchQ, isIncome) {
+                    CategoryIconPack.encodePackIcon(
+                        CategoryIconPack.resolveIconForCategory(searchQ, null, isIncome).id
+                    )
+                }
+                val activeParentForSub = expandedParentId?.let { categoryById[it] }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = chipIdleBg,
+                    border = BorderStroke(1.dp, EditSheetPalette.Cobalt.copy(alpha = 0.55f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onAddCategory(searchQ, null, isIncome, 0xFF2F66E8L, previewIconKey) { newId ->
+                                        onCategorySearchChange("")
+                                        onPickCategory(newId)
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CategoryIconBadge(
+                                iconKey = previewIconKey,
+                                fallbackEmoji = "🏷️",
+                                categoryName = searchQ,
+                                isIncome = isIncome,
+                                size = 30.dp
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "+ Add \"$searchQ\" as new category",
+                                    color = EditSheetPalette.Cobalt,
+                                    fontSize = LedgeKitTextStyles.Caption3.fontSize,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "Saves everywhere with 3D icon & selects it",
+                                    color = muted,
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize
+                                )
+                            }
+                        }
+                        if (activeParentForSub != null && activeParentForSub.parentCategoryId == null) {
+                            val subPreviewIconKey = CategoryIconPack.encodePackIcon(
+                                CategoryIconPack.resolveIconForCategory(searchQ, activeParentForSub.name, isIncome).id
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = cardBg,
+                                border = BorderStroke(1.dp, fieldBorder),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onAddCategory(searchQ, activeParentForSub.id, isIncome, activeParentForSub.colorHex, subPreviewIconKey) { newId ->
+                                            onCategorySearchChange("")
+                                            onPickCategory(newId)
+                                        }
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CategoryIconBadge(
+                                        iconKey = subPreviewIconKey,
+                                        fallbackEmoji = "🏷️",
+                                        categoryName = searchQ,
+                                        parentName = activeParentForSub.name,
+                                        isIncome = isIncome,
+                                        size = 22.dp
+                                    )
+                                    Text(
+                                        text = "+ Add \"$searchQ\" under ${activeParentForSub.name}",
+                                        color = ink,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
 
             // Recent categories
             if (searchQ.isBlank() && recentCategories.isNotEmpty()) {
@@ -444,6 +589,35 @@ internal fun AddTransactionCategoryPicker(
                 }
             }
         }
+    }
+
+    if (showInlineCatEditor) {
+        AddEditCategoryDialog(
+            initialCategory = editingInlineCat,
+            initialParentId = editingInlineCat?.parentCategoryId ?: preselectedInlineParentId,
+            initialIsIncome = editingInlineCat?.isIncome ?: isIncome,
+            parentCategories = parentCats.filter { it.id != editingInlineCat?.id },
+            onSave = { name, parentId, isIncFlag, colorHex, iconKey ->
+                val existing = editingInlineCat
+                if (existing != null && onUpdateCategory != null) {
+                    onUpdateCategory(
+                        existing.copy(
+                            name = name,
+                            parentCategoryId = parentId,
+                            isIncome = isIncFlag,
+                            colorHex = colorHex,
+                            iconKey = iconKey ?: existing.iconKey
+                        )
+                    )
+                } else if (onAddCategory != null) {
+                    onAddCategory(name, parentId, isIncFlag, colorHex, iconKey) { newId ->
+                        onPickCategory(newId)
+                    }
+                }
+                showInlineCatEditor = false
+            },
+            onDismiss = { showInlineCatEditor = false }
+        )
     }
 }
 

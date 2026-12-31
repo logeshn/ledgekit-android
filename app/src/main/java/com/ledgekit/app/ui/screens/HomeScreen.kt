@@ -34,7 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.BudgetRolloverEngine
 import com.ledgekit.app.data.LedgerQueries
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import com.ledgekit.app.data.Money
+import com.ledgekit.app.data.effectiveAmountPaise
+import com.ledgekit.app.ui.components.TactileVelocityTokens
 import com.ledgekit.app.data.effectiveLimitAmountPaise
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TransactionTagEngine
@@ -62,6 +67,7 @@ import com.ledgekit.app.data.DateTimeFormatters
 import com.ledgekit.app.data.FeatureFlagsStore
 import java.time.Instant
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.util.*
 
@@ -98,10 +104,13 @@ fun HomeScreen(
     var sortNewestFirst by remember { mutableStateOf(true) }
     var selectedTagFilter by remember { mutableStateOf<String?>(null) }
     var selectedTxIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var selectedBudgetMonth by remember { mutableStateOf(YearMonth.now()) }
+    var isMonthFilterActive by remember { mutableStateOf(false) }
     val pagedItems = pagedTransactions?.collectAsLazyPagingItems()
     // Disable unfiltered paged feed on unscoped multi-currency ledgers so foreign-currency rows
     // never appear under primary-currency day-net headers.
     val usePagedFeed = pagedItems != null &&
+        !isMonthFilterActive &&
         selectedCategoryFilterId == null &&
         selectedTagFilter == null &&
         selectedTxIds.isEmpty() &&
@@ -133,6 +142,18 @@ fun HomeScreen(
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
     val zone = ZoneId.systemDefault()
     val todayDate = remember(todayKey) { Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate() }
+    val currentYearMonth = remember(todayKey) { YearMonth.of(todayDate.year, todayDate.monthValue) }
+    val selectedMonthRangeMillis = remember(selectedBudgetMonth, zone) {
+        val start = selectedBudgetMonth.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val endExclusive = selectedBudgetMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        start..(endExclusive - 1L)
+    }
+    val selectedBudgetAnchorMillis = remember(selectedBudgetMonth, currentYearMonth, selectedMonthRangeMillis, nowMillis) {
+        if (selectedBudgetMonth == currentYearMonth) nowMillis else selectedMonthRangeMillis.last
+    }
+    val selectedMonthShortLabel = remember(selectedBudgetMonth) {
+        com.ledgekit.app.data.MonthComparisonEngine.formatShortMonth(selectedBudgetMonth)
+    }
     val dayOfMonth = todayDate.dayOfMonth
     val daysInMonth = todayDate.lengthOfMonth()
     // Calendar-month days remaining inclusive of today (e.g. 31 on day 1 of a 31-day month, 1 on the last day)
@@ -160,7 +181,7 @@ fun HomeScreen(
         LedgerQueries.dedupeOverlappingBudgets(walletScopedBudgets, state.categories)
     }
     val totalBudgetLimit = remember(
-        activeSummaryBudgets, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled, todayKey
+        activeSummaryBudgets, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled, selectedBudgetAnchorMillis
     ) {
         if (activeSummaryBudgets.isEmpty()) {
             25000.0
@@ -174,7 +195,7 @@ fun HomeScreen(
                         rolloverEnabled = true,
                         wallets = state.wallets,
                         selectedWalletId = state.selectedWalletId,
-                        nowMillis = nowMillis
+                        nowMillis = selectedBudgetAnchorMillis
                     ).effectiveLimitPaise
                 } else {
                     b.effectiveLimitAmountPaise
@@ -184,7 +205,7 @@ fun HomeScreen(
         }
     }
     val totalBudgetSpent = remember(
-        activeSummaryBudgets, state.transactions, state.categories, state.wallets, state.selectedWalletId, todayKey
+        activeSummaryBudgets, state.transactions, state.categories, state.wallets, state.selectedWalletId, selectedBudgetAnchorMillis, selectedMonthRangeMillis
     ) {
         if (activeSummaryBudgets.isNotEmpty()) {
             Money.fromPaise(
@@ -194,11 +215,22 @@ fun HomeScreen(
                     categories = state.categories,
                     wallets = state.wallets,
                     selectedWalletId = state.selectedWalletId,
-                    nowMillis = nowMillis
+                    nowMillis = selectedBudgetAnchorMillis
                 )
             )
-        } else {
+        } else if (selectedBudgetMonth == currentYearMonth) {
             state.monthExpense
+        } else {
+            val scoped = LedgerQueries.scopeTransactions(
+                transactions = state.transactions,
+                wallets = state.wallets,
+                selectedWalletId = state.selectedWalletId,
+                includeIncomingTransfers = false
+            )
+            Money.fromPaise(
+                scoped.filter { it.type == TxType.EXPENSE && it.dateMillis in selectedMonthRangeMillis }
+                    .sumOf { it.effectiveAmountPaise }
+            )
         }
     }
     val budgetPct = ((totalBudgetSpent / totalBudgetLimit.coerceAtLeast(1.0)) * 100.0).toInt().coerceIn(0, 999)
@@ -235,10 +267,13 @@ fun HomeScreen(
     }
 
     val debtInExpenseTrackerEnabled by FeatureFlagsStore.debtInExpenseTrackerFlow(homeContext).collectAsState()
-    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch, debtInExpenseTrackerEnabled) {
+    val filteredList = remember(state.filteredTransactions, state.categories, selectedCategoryFilterId, selectedTagFilter, quickSearch, debtInExpenseTrackerEnabled, isMonthFilterActive, selectedMonthRangeMillis) {
         val catMap = state.categories.associateBy { it.id }
         val q = quickSearch.trim().lowercase()
         state.filteredTransactions.filter { tx ->
+            if (isMonthFilterActive && tx.dateMillis !in selectedMonthRangeMillis) {
+                return@filter false
+            }
             if (!debtInExpenseTrackerEnabled && (tx.type == TxType.LENT || tx.type == TxType.BORROWED)) {
                 return@filter false
             }
@@ -554,6 +589,83 @@ fun HomeScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                                 )
+                            }
+                        }
+
+                        // Month switcher — updates Monthly Budget card & filters transactions below
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.s2,
+                                border = BorderStroke(1.dp, palette.bd)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            selectedBudgetMonth = selectedBudgetMonth.minusMonths(1)
+                                            isMonthFilterActive = true
+                                        },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ChevronLeft,
+                                            contentDescription = "Previous month",
+                                            tint = palette.txPrimary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = selectedMonthShortLabel,
+                                        color = palette.txPrimary,
+                                        fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp)
+                                    )
+                                    val canGoNext = selectedBudgetMonth.isBefore(currentYearMonth)
+                                    IconButton(
+                                        onClick = {
+                                            if (canGoNext) {
+                                                selectedBudgetMonth = selectedBudgetMonth.plusMonths(1)
+                                                isMonthFilterActive = true
+                                            }
+                                        },
+                                        enabled = canGoNext,
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ChevronRight,
+                                            contentDescription = "Next month",
+                                            tint = if (canGoNext) palette.txPrimary else palette.txSecondary.copy(alpha = 0.35f),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (isMonthFilterActive) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = TactileVelocityTokens.royalBlueCta.copy(alpha = 0.14f),
+                                    modifier = Modifier.clickable {
+                                        selectedBudgetMonth = currentYearMonth
+                                        isMonthFilterActive = false
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Filtering $selectedMonthShortLabel ×",
+                                        color = TactileVelocityTokens.royalBlueCta,
+                                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                }
                             }
                         }
 

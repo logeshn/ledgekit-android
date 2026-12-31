@@ -770,6 +770,16 @@ class MainActivity : FragmentActivity() {
                                                 Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                                             }
                                         },
+                                        onMergeMultipleCategories = { fromIds, toId ->
+                                            vm.mergeMultipleCategories(fromIds, toId) { _, msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        onBulkDeleteCategories = { catIds ->
+                                            vm.bulkDeleteCategoriesSafe(catIds) { _, _, msg ->
+                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
                                         onDeleteAssociatedTitle = vm::deleteAssociatedTitle,
                                         onAddBudget = { name, limit, catId, color -> vm.addBudget(name, limit, catId, color) },
                                         onUpdateBudget = vm::updateBudget,
@@ -982,7 +992,9 @@ class MainActivity : FragmentActivity() {
                                     onUpdateTx = vm::updateTransaction,
                                     onSaveSmart = vm::saveTransactionsSmart,
                                     onUpdateSmart = vm::updateTransactionSmart,
-                                    onDeleteTx = vm::deleteTransaction
+                                    onDeleteTx = vm::deleteTransaction,
+                                    onAddCategory = vm::addCategory,
+                                    onUpdateCategory = vm::updateCategory
                                 )
                             }
                         }

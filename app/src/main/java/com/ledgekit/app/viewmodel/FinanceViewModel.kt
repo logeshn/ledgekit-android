@@ -546,14 +546,25 @@ class FinanceViewModel(
         parentCategoryId: Long? = null,
         isIncome: Boolean = false,
         colorHex: Long = 0xFF6366F1,
-        iconKey: String? = null
+        iconKey: String? = null,
+        onCreated: (Long) -> Unit = {}
     ) =
         viewModelScope.launch {
             val clean = Money.sanitizeText(name)
             if (clean.isBlank()) return@launch
+            val parentName = parentCategoryId?.let { pid ->
+                dao.getCategoriesOnce().firstOrNull { it.id == pid }?.name
+            }
             val resolvedIconKey = iconKey?.takeIf { it.isNotBlank() }
+                ?: CategoryIconPack.encodePackIcon(
+                    CategoryIconPack.resolveIconForCategory(
+                        name = clean,
+                        parentName = parentName,
+                        isIncome = isIncome
+                    ).id
+                )
                 ?: if (parentCategoryId != null) "subdirectory_arrow_right" else "category"
-            dao.insertCategory(
+            val newId = dao.insertCategory(
                 CategoryEntity(
                     name = clean,
                     parentCategoryId = parentCategoryId,
@@ -562,6 +573,7 @@ class FinanceViewModel(
                     isIncome = isIncome
                 )
             )
+            onCreated(newId)
         }
 
     suspend fun resolveTargetCategoryId(
@@ -680,6 +692,64 @@ class FinanceViewModel(
         onResult(true, "Categories merged")
     }
 
+    fun mergeMultipleCategories(
+        fromCategoryIds: Collection<Long>,
+        toCategoryId: Long,
+        onResult: (Boolean, String) -> Unit = { _, _ -> }
+    ) = viewModelScope.launch {
+        val uniqueFrom = fromCategoryIds.filter { it != toCategoryId }.distinct()
+        if (uniqueFrom.isEmpty()) {
+            onResult(false, "Select at least one category different from the target.")
+            return@launch
+        }
+        val allCats = dao.getCategoriesOnce().associateBy { it.id }
+        val toCat = allCats[toCategoryId]
+        if (toCat == null) {
+            onResult(false, "Target category no longer exists.")
+            return@launch
+        }
+        val validSources = mutableListOf<CategoryEntity>()
+        for (srcId in uniqueFrom) {
+            val src = allCats[srcId] ?: continue
+            if (src.isIncome != toCat.isIncome) continue
+            var cursor: Long? = toCat.parentCategoryId
+            var isAncestor = false
+            var hops = 0
+            while (cursor != null && hops < 50) {
+                if (cursor == srcId) {
+                    isAncestor = true
+                    break
+                }
+                cursor = allCats[cursor]?.parentCategoryId
+                hops++
+            }
+            if (isAncestor) continue
+            val hasSubs = allCats.values.any { it.parentCategoryId == srcId && it.id !in uniqueFrom }
+            if (hasSubs && toCat.parentCategoryId != null) continue
+            validSources.add(src)
+        }
+        if (validSources.isEmpty()) {
+            onResult(false, "Selected categories could not be merged into ${toCat.name}.")
+            return@launch
+        }
+        // Merge children first, then parents
+        val ordered = validSources.sortedByDescending { it.parentCategoryId != null }
+        db.withTransaction {
+            for (src in ordered) {
+                dao.reassignTransactionsCategory(src.id, toCategoryId)
+                dao.reassignSubcategoriesParent(src.id, toCategoryId)
+                dao.reassignBudgetsCategory(src.id, toCategoryId)
+                dao.reassignAssociatedTitlesCategory(src.id, toCategoryId)
+                dao.deleteCategoryById(src.id)
+            }
+        }
+        val mergedIds = ordered.mapTo(HashSet()) { it.id }
+        if (OrderVaultStore.getSyncCategoryId(getApplication()) in mergedIds) {
+            OrderVaultStore.setSyncCategoryId(getApplication(), toCategoryId)
+        }
+        onResult(true, "Merged ${ordered.size} into ${toCat.name}")
+    }
+
     fun addBudgetPaise(name: String, limitPaise: Long, categoryId: Long?, colorHex: Long = 0xFF10B981L) = viewModelScope.launch {
         val cleanName = Money.sanitizeText(name)
         if (cleanName.isBlank() || limitPaise <= 0L) return@launch
@@ -751,6 +821,48 @@ class FinanceViewModel(
             OrderVaultStore.clearSyncCategoryId(getApplication())
         }
         onDone(true, "Category deleted")
+    }
+
+    fun bulkDeleteCategoriesSafe(
+        catIds: Collection<Long>,
+        onDone: (Int, Int, String) -> Unit = { _, _, _ -> }
+    ) = viewModelScope.launch {
+        val uniqueIds = catIds.distinct()
+        if (uniqueIds.isEmpty()) {
+            onDone(0, 0, "No categories selected")
+            return@launch
+        }
+        val allCats = dao.getCategoriesOnce().associateBy { it.id }
+        // Delete subcategories before parents so selecting a parent + its 0-tx subcategories works cleanly
+        val ordered = uniqueIds.sortedByDescending { allCats[it]?.parentCategoryId != null }
+        val budgets = dao.getBudgetsOnce()
+        val assocTitles = dao.getAssociatedTitlesOnce()
+        var deleted = 0
+        var skipped = 0
+        val remainingCats = allCats.toMutableMap()
+
+        for (id in ordered) {
+            val txCount = dao.countTransactionsForCategory(id)
+            val hasChildren = remainingCats.values.any { it.parentCategoryId == id }
+            val hasBudget = budgets.any { it.categoryId == id }
+            if (txCount > 0 || hasChildren || hasBudget) {
+                skipped++
+                continue
+            }
+            assocTitles.filter { it.categoryId == id }.forEach { dao.deleteAssociatedTitleById(it.id) }
+            dao.deleteCategoryById(id)
+            remainingCats.remove(id)
+            if (OrderVaultStore.getSyncCategoryId(getApplication()) == id) {
+                OrderVaultStore.clearSyncCategoryId(getApplication())
+            }
+            deleted++
+        }
+        val msg = when {
+            deleted > 0 && skipped == 0 -> "Deleted $deleted item(s)"
+            deleted > 0 && skipped > 0 -> "Deleted $deleted item(s) • Skipped $skipped in use"
+            else -> "Skipped $skipped item(s) with transactions, subcategories, or budgets"
+        }
+        onDone(deleted, skipped, msg)
     }
 
     fun addAssociatedTitle(title: String, categoryId: Long, isExactMatch: Boolean = false) = viewModelScope.launch {

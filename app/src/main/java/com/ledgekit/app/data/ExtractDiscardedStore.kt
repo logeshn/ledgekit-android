@@ -33,6 +33,7 @@ object ExtractDiscardedStore {
 
     private const val PREFS_NAME = "ledgekit_extract_discarded"
     private const val KEY_DISCARDED_V1 = "discarded_entries_v1"
+    private const val KEY_HIDDEN_V1 = "hidden_entries_v1"
     private const val MAX_DISCARDED_ENTRIES = 500
     private const val MILLIS_PER_MINUTE = 60_000L
     private const val FINGERPRINT_HEX_LEN = 16
@@ -191,6 +192,61 @@ object ExtractDiscardedStore {
         if (fingerprints.isEmpty()) return loadAll(context)
         val remaining = loadAll(context).filterNot { it.fingerprint in fingerprints }
         saveAll(context, remaining)
+        return remaining
+    }
+
+    fun loadHidden(context: Context): List<DiscardedExtractEntry> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        return deserialize(prefs.getString(KEY_HIDDEN_V1, null))
+    }
+
+    fun loadHiddenFingerprints(context: Context): Set<String> {
+        return loadHidden(context).mapTo(HashSet()) { it.fingerprint }
+    }
+
+    fun loadSuppressedFingerprints(context: Context): Set<String> {
+        val combined = HashSet<String>()
+        combined.addAll(loadFingerprints(context))
+        combined.addAll(loadHiddenFingerprints(context))
+        return combined
+    }
+
+    fun saveHidden(context: Context, entries: List<DiscardedExtractEntry>) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_HIDDEN_V1, serialize(entries)).apply()
+    }
+
+    fun hideItems(
+        context: Context,
+        itemsToHide: List<DiscardedExtractEntry>
+    ): List<DiscardedExtractEntry> {
+        if (itemsToHide.isEmpty()) return loadHidden(context)
+        val hideFps = itemsToHide.mapTo(HashSet()) { it.fingerprint }
+        // Remove moved items from discarded so they never appear in both sections
+        restoreByFingerprints(context, hideFps)
+
+        val existing = loadHidden(context)
+        val byFp = LinkedHashMap<String, DiscardedExtractEntry>()
+        itemsToHide.forEach { byFp[it.fingerprint] = it }
+        existing.forEach { item ->
+            if (item.fingerprint !in byFp) {
+                byFp[item.fingerprint] = item
+            }
+        }
+        val merged = byFp.values
+            .sortedByDescending { it.discardedAtMillis }
+            .take(MAX_DISCARDED_ENTRIES)
+        saveHidden(context, merged)
+        return merged
+    }
+
+    fun unhideByFingerprints(
+        context: Context,
+        fingerprints: Set<String>
+    ): List<DiscardedExtractEntry> {
+        if (fingerprints.isEmpty()) return loadHidden(context)
+        val remaining = loadHidden(context).filterNot { it.fingerprint in fingerprints }
+        saveHidden(context, remaining)
         return remaining
     }
 }

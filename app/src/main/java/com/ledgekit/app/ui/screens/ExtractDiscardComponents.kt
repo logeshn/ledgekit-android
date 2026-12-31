@@ -48,7 +48,8 @@ import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
 
 internal enum class ExtractViewTab {
     REVIEW,
-    DISCARDED
+    DISCARDED,
+    HIDDEN
 }
 
 @Composable
@@ -57,7 +58,8 @@ internal fun ExtractReviewDiscardedTabs(
     reviewCount: Int,
     discardedCount: Int,
     onSelectTab: (ExtractViewTab) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hiddenCount: Int = 0
 ) {
     val cs = LedgeKitDesign.colors
     Surface(
@@ -82,6 +84,13 @@ internal fun ExtractReviewDiscardedTabs(
                 count = discardedCount,
                 selected = activeTab == ExtractViewTab.DISCARDED,
                 onClick = { onSelectTab(ExtractViewTab.DISCARDED) },
+                modifier = Modifier.weight(1f)
+            )
+            ExtractTabPill(
+                label = "Hidden",
+                count = hiddenCount,
+                selected = activeTab == ExtractViewTab.HIDDEN,
+                onClick = { onSelectTab(ExtractViewTab.HIDDEN) },
                 modifier = Modifier.weight(1f)
             )
         }
@@ -421,8 +430,11 @@ internal fun DiscardedBottomBar(
     selectedCount: Int,
     selectedTotalPaise: Long,
     currencySymbol: String,
-    onRestoreSelected: () -> Unit
+    onRestoreSelected: () -> Unit,
+    onHideSelected: (() -> Unit)? = null,
+    primaryActionLabel: String = "Restore"
 ) {
+    val cs = LedgeKitDesign.colors
     Surface(
         tonalElevation = 6.dp,
         shadowElevation = 8.dp,
@@ -434,7 +446,7 @@ internal fun DiscardedBottomBar(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -445,8 +457,35 @@ internal fun DiscardedBottomBar(
                 Text(
                     text = "Total: ${Money.format(Money.fromPaise(selectedTotalPaise), currencySymbol)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = LedgeKitDesign.colors.textSecondary
+                    color = cs.textSecondary
                 )
+            }
+            if (onHideSelected != null && selectedCount > 0) {
+                Surface(
+                    onClick = onHideSelected,
+                    shape = LedgeKitButtonShape,
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VisibilityOff,
+                            contentDescription = "Hide selected",
+                            tint = cs.textPrimary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Hide ($selectedCount)",
+                            fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.textPrimary
+                        )
+                    }
+                }
             }
             Button(
                 enabled = selectedCount > 0,
@@ -456,8 +495,115 @@ internal fun DiscardedBottomBar(
             ) {
                 Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Restore ($selectedCount)")
+                Text("$primaryActionLabel ($selectedCount)")
             }
+        }
+    }
+}
+
+@Composable
+internal fun HiddenEntriesBanner(
+    hiddenCount: Int,
+    allSelected: Boolean,
+    onToggleSelectAll: () -> Unit,
+    onUnhideAll: () -> Unit
+) {
+    val cs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "$hiddenCount hidden record${if (hiddenCount == 1) "" else "s"}",
+                fontWeight = FontWeight.Bold,
+                fontSize = LedgeKitTextStyles.Body5.fontSize,
+                color = cs.textPrimary
+            )
+            Text(
+                text = "Hidden records stay out of Discarded and will not reload on future scans.",
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                color = cs.textSecondary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = onToggleSelectAll,
+                    shape = RoundedCornerShape(999.dp),
+                    color = cs.surfaceSecondary,
+                    border = BorderStroke(1.dp, cs.borderPrimary)
+                ) {
+                    Text(
+                        text = if (allSelected) "Clear all" else "Select all",
+                        fontSize = LedgeKitTextStyles.Micro.fontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.textPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+                if (hiddenCount > 0) {
+                    Surface(
+                        onClick = onUnhideAll,
+                        shape = RoundedCornerShape(999.dp),
+                        color = cs.surfaceSecondary,
+                        border = BorderStroke(1.dp, cs.borderPrimary)
+                    ) {
+                        Text(
+                            text = "Unhide all",
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.textPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun HiddenEmptyCard() {
+    val cs = LedgeKitDesign.colors
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = cs.surfacePrimary,
+        border = BorderStroke(1.dp, cs.borderPrimary),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                Icons.Default.VisibilityOff,
+                contentDescription = null,
+                tint = cs.textSecondary,
+                modifier = Modifier.size(28.dp)
+            )
+            Text(
+                text = "No hidden records",
+                fontWeight = FontWeight.SemiBold,
+                color = cs.textPrimary
+            )
+            Text(
+                text = "Select items in Review or Discarded and tap Hide to keep them permanently tucked away.",
+                fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                color = cs.textSecondary
+            )
         }
     }
 }

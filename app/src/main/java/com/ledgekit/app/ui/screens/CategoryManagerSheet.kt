@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -96,11 +97,17 @@ internal fun CategoryManagerContent(
     onDeleteCategory: (Long) -> Unit,
     onOpenMergeDialog: () -> Unit,
     onAddAssociatedTitle: (String, Long, Boolean) -> Unit = { _, _, _ -> },
-    onRenameOrMergeCategoryTitles: (Long, Set<String>, String) -> Unit = { _, _, _ -> }
+    onRenameOrMergeCategoryTitles: (Long, Set<String>, String) -> Unit = { _, _, _ -> },
+    onMergeMultipleCategories: (Set<Long>, Long) -> Unit = { _, _ -> },
+    onBulkDeleteCategories: (Set<Long>) -> Unit = {}
 ) {
     val cs = LedgeKitDesign.colors
     var searchQuery by remember { mutableStateOf("") }
     var typeFilter by remember { mutableStateOf(CategoryTypeFilter.ALL) }
+    var zeroTxOnly by remember { mutableStateOf(false) }
+    var multiSelectMode by remember { mutableStateOf(false) }
+    var selectedCatIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showMultiMergeDialog by remember { mutableStateOf(false) }
     var showEditor by remember { mutableStateOf(false) }
     var editingCategory by remember { mutableStateOf<CategoryEntity?>(null) }
     var preselectedParentId by remember { mutableStateOf<Long?>(null) }
@@ -126,7 +133,20 @@ internal fun CategoryManagerContent(
             .sortedBy { it.name.lowercase() }
     }
 
-    val filteredParents = remember(parentCategories, subCategoriesByParent, searchQuery, typeFilter) {
+    val zeroTxSubIds = remember(state.categories, txCountByCategory) {
+        state.categories
+            .filter { it.parentCategoryId != null && (txCountByCategory[it.id] ?: 0) == 0 }
+            .mapTo(HashSet()) { it.id }
+    }
+    val zeroTxTotalCount = remember(parentCategories, subCategoriesByParent, txCountByCategory) {
+        val emptyParents = parentCategories.count { p ->
+            val subs = subCategoriesByParent[p.id].orEmpty()
+            (txCountByCategory[p.id] ?: 0) + subs.sumOf { txCountByCategory[it.id] ?: 0 } == 0
+        }
+        emptyParents + zeroTxSubIds.size
+    }
+
+    val filteredParents = remember(parentCategories, subCategoriesByParent, searchQuery, typeFilter, zeroTxOnly, txCountByCategory) {
         val q = searchQuery.trim().lowercase()
         parentCategories.filter { parent ->
             val typeOk = when (typeFilter) {
@@ -135,8 +155,14 @@ internal fun CategoryManagerContent(
                 CategoryTypeFilter.INCOME -> parent.isIncome
             }
             if (!typeOk) return@filter false
-            if (q.isEmpty()) return@filter true
             val subs = subCategoriesByParent[parent.id].orEmpty()
+            if (zeroTxOnly) {
+                val parentOwnTx = txCountByCategory[parent.id] ?: 0
+                val hasZeroSub = subs.any { (txCountByCategory[it.id] ?: 0) == 0 }
+                val totalTx = parentOwnTx + subs.sumOf { txCountByCategory[it.id] ?: 0 }
+                if (totalTx != 0 && !hasZeroSub) return@filter false
+            }
+            if (q.isEmpty()) return@filter true
             parent.name.lowercase().contains(q) || subs.any { it.name.lowercase().contains(q) }
         }
     }
@@ -188,21 +214,32 @@ internal fun CategoryManagerContent(
             }
         }
 
-        // Filter pills + Merge Duplicate Categories
-        Row(
+        // Filter pills + 0-Tx Filter + Multi-Select + Merge
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CategoryTypeFilter.entries.forEach { f ->
-                    FilterChip(
-                        selected = typeFilter == f,
-                        onClick = { typeFilter = f },
-                        label = { Text(f.label, fontSize = LedgeKitTextStyles.Caption5.fontSize) }
-                    )
-                }
+            CategoryTypeFilter.entries.forEach { f ->
+                FilterChip(
+                    selected = typeFilter == f,
+                    onClick = { typeFilter = f },
+                    label = { Text(f.label, fontSize = LedgeKitTextStyles.Caption5.fontSize) }
+                )
             }
+            FilterChip(
+                selected = zeroTxOnly,
+                onClick = { zeroTxOnly = !zeroTxOnly },
+                label = { Text("0 Tx ($zeroTxTotalCount)", fontSize = LedgeKitTextStyles.Caption5.fontSize) }
+            )
+            FilterChip(
+                selected = multiSelectMode,
+                onClick = {
+                    multiSelectMode = !multiSelectMode
+                    if (!multiSelectMode) selectedCatIds = emptySet()
+                },
+                label = { Text(if (multiSelectMode) "Done" else "Select", fontSize = LedgeKitTextStyles.Caption5.fontSize) }
+            )
             TextButton(
                 onClick = onOpenMergeDialog,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
@@ -213,6 +250,42 @@ internal fun CategoryManagerContent(
                 Spacer(Modifier.width(4.dp))
                 Text("Merge", fontSize = LedgeKitTextStyles.Caption5.fontSize, fontWeight = FontWeight.SemiBold)
             }
+        }
+
+        if (zeroTxOnly && zeroTxSubIds.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Showing 0-transaction categories & subcategories",
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                    color = cs.textSecondary
+                )
+                Text(
+                    text = "Select 0-tx subs",
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                    fontWeight = FontWeight.Bold,
+                    color = TactileVelocityTokens.royalBlueCta,
+                    modifier = Modifier.clickable {
+                        multiSelectMode = true
+                        selectedCatIds = selectedCatIds + zeroTxSubIds
+                    }
+                )
+            }
+        }
+
+        if (multiSelectMode && selectedCatIds.isNotEmpty()) {
+            CategoryBulkActionBar(
+                selectedCount = selectedCatIds.size,
+                onMergeClick = { showMultiMergeDialog = true },
+                onDeleteClick = {
+                    onBulkDeleteCategories(selectedCatIds)
+                    selectedCatIds = emptySet()
+                },
+                onClearSelection = { selectedCatIds = emptySet() }
+            )
         }
 
         if (filteredParents.isEmpty()) {
@@ -257,9 +330,11 @@ internal fun CategoryManagerContent(
                     .nestedScroll(absorbSheetDrag)
             ) {
                 items(filteredParents, key = { "cat_parent_${it.id}" }) { parent ->
-                    val subs = subCategoriesByParent[parent.id].orEmpty()
+                    val allSubs = subCategoriesByParent[parent.id].orEmpty()
+                    val subs = if (zeroTxOnly) allSubs.filter { (txCountByCategory[it.id] ?: 0) == 0 } else allSubs
                     val totalTxCount = (txCountByCategory[parent.id] ?: 0) +
-                        subs.sumOf { txCountByCategory[it.id] ?: 0 }
+                        allSubs.sumOf { txCountByCategory[it.id] ?: 0 }
+                    val isParentSelected = parent.id in selectedCatIds
                     val parentEmoji = CategoryEmojiHelper.emojiFor(parent)
                     val badgeColor = Color(parent.colorHex)
 
@@ -281,8 +356,16 @@ internal fun CategoryManagerContent(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
+                                if (multiSelectMode) {
+                                    Checkbox(
+                                        checked = isParentSelected,
+                                        onCheckedChange = { checked ->
+                                            selectedCatIds = if (checked) selectedCatIds + parent.id else selectedCatIds - parent.id
+                                        }
+                                    )
+                                }
                                 Box(
                                     modifier = Modifier
                                         .size(46.dp)
@@ -387,13 +470,22 @@ internal fun CategoryManagerContent(
                             ) {
                                 subs.forEach { sub ->
                                     val subEmoji = CategoryEmojiHelper.emojiFor(sub, parent.name)
+                                    val isSubSelected = sub.id in selectedCatIds
+                                    val subTxCount = txCountByCategory[sub.id] ?: 0
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = cs.surfacePrimary,
-                                        border = BorderStroke(1.dp, cs.borderPrimary),
+                                        color = if (isSubSelected) TactileVelocityTokens.royalBlueCta.copy(alpha = 0.14f) else cs.surfacePrimary,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (isSubSelected) TactileVelocityTokens.royalBlueCta else cs.borderPrimary
+                                        ),
                                         modifier = Modifier.clickable {
-                                            titlesDialogCategory = sub
-                                            titlesDialogParentName = parent.name
+                                            if (multiSelectMode) {
+                                                selectedCatIds = if (isSubSelected) selectedCatIds - sub.id else selectedCatIds + sub.id
+                                            } else {
+                                                titlesDialogCategory = sub
+                                                titlesDialogParentName = parent.name
+                                            }
                                         }
                                     ) {
                                         Row(
@@ -401,6 +493,15 @@ internal fun CategoryManagerContent(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
+                                            if (multiSelectMode) {
+                                                Checkbox(
+                                                    checked = isSubSelected,
+                                                    onCheckedChange = { checked ->
+                                                        selectedCatIds = if (checked) selectedCatIds + sub.id else selectedCatIds - sub.id
+                                                    },
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                             CategoryIconBadge(
                                                 iconKey = sub.iconKey,
                                                 fallbackEmoji = subEmoji,
@@ -411,7 +512,7 @@ internal fun CategoryManagerContent(
                                                 emojiFontSize = LedgeKitTextStyles.Body6.fontSize
                                             )
                                             Text(
-                                                text = sub.name,
+                                                text = if (zeroTxOnly) "${sub.name} ($subTxCount)" else sub.name,
                                                 color = cs.textPrimary,
                                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                                 fontWeight = FontWeight.Medium,
@@ -526,6 +627,19 @@ internal fun CategoryManagerContent(
                 }
             },
             onDismiss = { showEditor = false }
+        )
+    }
+
+    if (showMultiMergeDialog && selectedCatIds.isNotEmpty()) {
+        MultiCategoryMergeDialog(
+            selectedIds = selectedCatIds,
+            allCategories = state.categories,
+            onConfirmMerge = { targetId ->
+                onMergeMultipleCategories(selectedCatIds, targetId)
+                selectedCatIds = emptySet()
+                showMultiMergeDialog = false
+            },
+            onDismiss = { showMultiMergeDialog = false }
         )
     }
 }

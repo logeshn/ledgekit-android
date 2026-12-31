@@ -338,7 +338,7 @@ fun AnalyticsScreen(
 
                 // 5 Clean Tactile Dark-Ink Segmented Navigation Pills
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val tabs = listOf("Overview", "Category Tree", "Food & Online", "Habits & Sim", "Health & Forecast")
+                    val tabs = listOf("Overview", "Category Tree", "Food & Online", "Habits & Sim", "Health & Forecast", "Compare")
                     items(tabs.indices.toList()) { idx ->
                         val isSel = activeTab == idx
                         Surface(
@@ -1018,6 +1018,16 @@ fun AnalyticsScreen(
                             }
                         }
                     }
+                }
+            }
+            // ================= TAB 5: COMPARE ANY TWO MONTHS =================
+            5 -> {
+                item {
+                    InsightsMonthCompareSection(
+                        transactions = scopedTransactions,
+                        categories = state.categories,
+                        currencySymbol = activeCurrencySymbol
+                    )
                 }
             }
         }

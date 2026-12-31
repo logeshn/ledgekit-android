@@ -21,6 +21,7 @@ import com.ledgekit.app.data.Money
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,6 +83,7 @@ fun BudgetsGoalsScreen(
     val allSubLimits by remember(ctx) { BudgetEnhancementsStore.subLimitsFlow(ctx) }.collectAsStateWithLifecycle()
     val rolloverEnabled by remember(ctx) { FeatureFlagsStore.budgetRolloverFlow(ctx) }.collectAsStateWithLifecycle()
     val debtInTrackerEnabled by remember(ctx) { FeatureFlagsStore.debtInExpenseTrackerFlow(ctx) }.collectAsStateWithLifecycle()
+    var historyBudget by remember { mutableStateOf<BudgetEntity?>(null) }
     val nowMillis = System.currentTimeMillis()
     val todayKey = DateTimeFormatters.formatIsoDate(nowMillis)
 
@@ -90,13 +92,14 @@ fun BudgetsGoalsScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        val visibleBudgets = if (state.selectedWalletId == null) {
+        val rawVisibleBudgets = if (state.selectedWalletId == null) {
             val primaryIds = LedgerQueries.primaryCurrencyWalletIds(state.wallets)
             if (primaryIds.isEmpty()) state.budgets
             else state.budgets.filter { it.walletId == null || it.walletId in primaryIds }
         } else {
             state.budgets.filter { it.walletId == null || it.walletId == state.selectedWalletId }
         }
+        val visibleBudgets = LedgerQueries.dedupeOverlappingBudgets(rawVisibleBudgets, state.categories)
 
         item {
             val heroStatuses = remember(visibleBudgets, state.categories, state.transactions, state.wallets, state.selectedWalletId, rolloverEnabled, todayKey) {
@@ -287,8 +290,18 @@ fun BudgetsGoalsScreen(
                                 )
                             }
                         }
-                        IconButton(onClick = { onDeleteBudget(b) }, modifier = Modifier.size(44.dp)) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { historyBudget = b }, modifier = Modifier.size(40.dp)) {
+                                Icon(
+                                    Icons.Default.History,
+                                    contentDescription = "Budget history",
+                                    tint = TactileVelocityTokens.royalBlueCta,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            IconButton(onClick = { onDeleteBudget(b) }, modifier = Modifier.size(40.dp)) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                     TactileChunkedProgressBar(
@@ -519,6 +532,18 @@ fun BudgetsGoalsScreen(
                 }, colors = ledgeKitPrimaryButtonColors(), shape = LedgeKitButtonShape) { Text("Save") }
             },
             dismissButton = { TextButton(onClick = { showGoalDialog = false }, colors = ledgeKitTextButtonColors(), shape = LedgeKitButtonShape) { Text("Cancel") } }
+        )
+    }
+
+    historyBudget?.let { targetBudget ->
+        val histSym = targetBudget.walletId?.let { wid ->
+            state.wallets.firstOrNull { it.id == wid }?.currencySymbol?.ifBlank { null }
+        } ?: state.totalBalanceCurrencySymbol
+        BudgetHistorySheet(
+            budget = targetBudget,
+            state = state,
+            currencySymbol = histSym,
+            onDismiss = { historyBudget = null }
         )
     }
 }

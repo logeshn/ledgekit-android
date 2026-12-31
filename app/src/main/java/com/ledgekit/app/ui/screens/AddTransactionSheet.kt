@@ -52,6 +52,7 @@ import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.TitleSuggestionSearch
 import com.ledgekit.app.data.ReceiptAttachmentStore
 import com.ledgekit.app.data.StatementImportReconciler
+import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TransactionTagEngine
 import com.ledgekit.app.data.TxType
@@ -86,7 +87,9 @@ fun AddTransactionSheet(
     onUpdateTx: (TransactionEntity) -> Unit = {},
     onSaveSmart: ((String, String, Long, Boolean, (Long) -> List<TransactionEntity>) -> Unit)? = null,
     onUpdateSmart: ((TransactionEntity, String, String) -> Unit)? = null,
-    onDeleteTx: ((TransactionEntity) -> Unit)? = null
+    onDeleteTx: ((TransactionEntity) -> Unit)? = null,
+    onAddCategory: ((String, Long?, Boolean, Long, String?, (Long) -> Unit) -> Unit)? = null,
+    onUpdateCategory: ((CategoryEntity) -> Unit)? = null
 ) {
     // New transactions start on Enter Title sheet; edits open Full Form directly
     var step by remember(initialTx?.id) {
@@ -723,7 +726,9 @@ fun AddTransactionSheet(
                         categoryManuallyChosen = true
                         step = if (amtVal <= 0.0) CashewAddStep.ENTER_AMOUNT else CashewAddStep.FULL_FORM
                     },
-                    onBack = { step = CashewAddStep.FULL_FORM }
+                    onBack = { step = CashewAddStep.FULL_FORM },
+                    onAddCategory = onAddCategory,
+                    onUpdateCategory = onUpdateCategory
                 )
             } else if (step != CashewAddStep.FULL_FORM) {
                 AddTransactionStepSheetsOverlay(
