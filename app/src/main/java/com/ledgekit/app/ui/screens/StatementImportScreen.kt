@@ -830,9 +830,13 @@ fun StatementImportScreen(
                                                 item
                                             }
                                         }
-                                        if (loadedLiveIds.isNotEmpty()) {
-                                            UpiNotificationCaptureStore.removeByIds(context, loadedLiveIds)
-                                            loadedLiveIds = emptySet()
+                                        val importedRawLiveIds = importedIds.mapNotNullTo(HashSet()) { id ->
+                                            id.takeIf { it.startsWith("live_") }?.removePrefix("live_")
+                                        }
+                                        val liveToRemove = importedRawLiveIds.intersect(loadedLiveIds)
+                                        if (liveToRemove.isNotEmpty()) {
+                                            UpiNotificationCaptureStore.removeByIds(context, liveToRemove)
+                                            loadedLiveIds = loadedLiveIds - liveToRemove
                                         }
                                         val msg = if (inserted > 0) {
                                             "Added $inserted transaction(s) to LedgeKit!"
