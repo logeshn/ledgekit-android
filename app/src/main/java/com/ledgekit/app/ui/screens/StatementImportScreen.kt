@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -69,6 +70,7 @@ import com.ledgekit.app.data.AssociatedTitleEntity
 import com.ledgekit.app.data.CategoryEntity
 import com.ledgekit.app.data.DiscardedExtractEntry
 import com.ledgekit.app.data.ExtractDiscardedStore
+import com.ledgekit.app.data.ScreenshotTransactionParser
 import com.ledgekit.app.data.GmailTransactionReader
 import com.ledgekit.app.data.GmailUnauthorizedException
 import com.ledgekit.app.data.GoogleDriveAuthManager
@@ -119,7 +121,9 @@ fun StatementImportScreen(
     onRelockRestored: () -> Unit = {},
     onSaveUpiCategoryRule: (String, Long) -> Unit = { _, _ -> },
     onUpdateTransaction: (TransactionEntity) -> Unit = {},
-    onImportTransactions: (List<TransactionEntity>, (Result<Int>) -> Unit) -> Unit
+    onImportTransactions: (List<TransactionEntity>, (Result<Int>) -> Unit) -> Unit,
+    initialSharedImageUris: List<Uri> = emptyList(),
+    onConsumeSharedImages: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -481,7 +485,63 @@ fun StatementImportScreen(
         }
     }
 
+    fun loadScreenshotUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        scope.launch {
+            parsingStatusMessage = if (uris.size == 1) {
+                "Scanning screenshot on-device…"
+            } else {
+                "Scanning ${uris.size} screenshots on-device…"
+            }
+            isParsing = true
+            try {
+                val parsed = withContext(Dispatchers.IO) {
+                    ScreenshotTransactionParser.extractFromUris(context, uris)
+                }
+                val suppressedFps = ExtractDiscardedStore.loadSuppressedFingerprints(context)
+                val activeEntries = ExtractDiscardedStore.filterOutDiscarded(parsed.entries, suppressedFps)
+                val reconciled = withContext(Dispatchers.Default) {
+                    StatementImportReconciler.reconcile(
+                        entries = activeEntries,
+                        existingTransactions = existingTransactions,
+                        wallets = wallets,
+                        categories = categories,
+                        associatedTitles = associatedTitles,
+                        defaultWalletId = globalWalletId
+                    )
+                }
+                sourceLabel = if (uris.size == 1) "Screenshot (PNG/JPG)" else "Screenshots (${uris.size} images)"
+                loadedFileName = "${reconciled.size} found from ${uris.size} screenshot(s)"
+                warnings = parsed.warnings
+                items = reconciled
+                isSmsMode = false
+                selectedSourceApp = null
+                loadedLiveIds = emptySet()
+                activeFilter = StatementFilter.ALL
+                activeTab = ExtractViewTab.REVIEW
+                ignoreIncome = false
+                ignoreExpense = false
+                if (reconciled.isEmpty()) {
+                    Toast.makeText(
+                        context,
+                        parsed.warnings.firstOrNull() ?: "No transactions found in screenshot(s).",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } finally {
+                isParsing = false
+                parsingStatusMessage = "Reading statement on-device…"
+            }
+        }
+    }
+
     fun loadStatementUri(uri: Uri, password: String? = null) {
+        val mime = runCatching { context.contentResolver.getType(uri) }.getOrNull().orEmpty().lowercase()
+        val uriLower = uri.toString().lowercase()
+        if (mime.startsWith("image/") || uriLower.endsWith(".png") || uriLower.endsWith(".jpg") || uriLower.endsWith(".jpeg") || uriLower.endsWith(".webp")) {
+            loadScreenshotUris(listOf(uri))
+            return
+        }
         scope.launch {
             isParsing = true
             val extraction = withContext(Dispatchers.IO) {
@@ -513,6 +573,22 @@ fun StatementImportScreen(
         onRelockRestored()
         if (uri != null) {
             loadStatementUri(uri)
+        }
+    }
+
+    val screenshotPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        onRelockRestored()
+        if (uris.isNotEmpty()) {
+            loadScreenshotUris(uris)
+        }
+    }
+
+    LaunchedEffect(initialSharedImageUris) {
+        if (initialSharedImageUris.isNotEmpty()) {
+            loadScreenshotUris(initialSharedImageUris)
+            onConsumeSharedImages()
         }
     }
 
@@ -653,6 +729,11 @@ fun StatementImportScreen(
             onSuppressRelock()
             smsPermissionLauncher.launch(Manifest.permission.READ_SMS)
         }
+    }
+
+    fun launchScreenshotPicker() {
+        onSuppressRelock()
+        screenshotPickerLauncher.launch(arrayOf("image/*"))
     }
 
     fun launchFilePicker() {
@@ -812,6 +893,14 @@ fun StatementImportScreen(
                                 border = BorderStroke(1.dp, LedgeKitDesign.colors.borderPrimary)
                             ) {
                                 DropdownMenuItem(
+                                text = { Text("Import screenshots (PNG/JPG)") },
+                                leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
+                                onClick = {
+                                    showTopOverflow = false
+                                    launchScreenshotPicker()
+                                }
+                            )
+                            DropdownMenuItem(
                                     text = { Text("Scan Gmail") },
                                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                                     onClick = {
@@ -1151,6 +1240,7 @@ fun StatementImportScreen(
                         onSelectSmsRange = { selectedSmsRange = it },
                         onScanSms = { requestSmsScan(selectedSmsRange) },
                         onPickFile = { launchFilePicker() },
+                        onPickScreenshots = { launchScreenshotPicker() },
                         onPasteText = { showPasteDialog = true },
                         onScanGmail = { showGmailDialog = true },
                         onLoadLiveCaptured = ::loadLiveCapturedEntries

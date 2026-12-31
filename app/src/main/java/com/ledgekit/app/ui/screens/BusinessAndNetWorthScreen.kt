@@ -36,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -561,17 +560,71 @@ fun BusinessAndNetWorthScreen(
             title = { Text("Add Khata Entry") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = partyType == KhataPartyType.CUSTOMER,
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val isCustomer = partyType == KhataPartyType.CUSTOMER
+                        Surface(
                             onClick = { partyType = KhataPartyType.CUSTOMER },
-                            label = { Text("Customer (Receivable)") }
-                        )
-                        FilterChip(
-                            selected = partyType == KhataPartyType.SUPPLIER,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isCustomer) LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.12f)
+                            else LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isCustomer) LedgeKitDesign.colors.actionPrimary else LedgeKitDesign.colors.borderPrimary
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "Customer",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isCustomer) LedgeKitDesign.colors.actionPrimary else LedgeKitDesign.colors.textPrimary,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "Receivable",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LedgeKitDesign.colors.textSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                        Surface(
                             onClick = { partyType = KhataPartyType.SUPPLIER },
-                            label = { Text("Supplier (Payable)") }
-                        )
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (!isCustomer) LedgeKitDesign.colors.actionPrimary.copy(alpha = 0.12f)
+                            else LedgeKitDesign.colors.surfaceSecondary,
+                            border = BorderStroke(
+                                1.dp,
+                                if (!isCustomer) LedgeKitDesign.colors.actionPrimary else LedgeKitDesign.colors.borderPrimary
+                            )
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "Supplier",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (!isCustomer) LedgeKitDesign.colors.actionPrimary else LedgeKitDesign.colors.textPrimary,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "Payable",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = LedgeKitDesign.colors.textSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                     }
                     OutlinedTextField(value = partyName, onValueChange = { partyName = it }, label = { Text("Party Name") }, singleLine = true,
         shape = LedgeKitInputShape,

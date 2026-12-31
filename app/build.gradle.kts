@@ -28,8 +28,8 @@ android {
         applicationId = "com.ledgekit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 284
-        versionName = "6.0.97"
+        versionCode = 285
+        versionName = "6.0.98"
         val splitViewerUrl = providers.gradleProperty("ledgekit.splitViewerBaseUrl")
             .orElse("https://logeshn.github.io/ledgekit-android/split.html")
             .get()

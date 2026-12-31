@@ -10,16 +10,20 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -49,11 +53,14 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.ledgekit.app.data.BudgetCategoryTreeNode
+import com.ledgekit.app.data.CategoryEmojiHelper
 import com.ledgekit.app.data.BudgetEntity
 import com.ledgekit.app.data.BudgetHistoryEngine
 import com.ledgekit.app.data.BudgetMonthHistoryPoint
 import com.ledgekit.app.data.Money
 import com.ledgekit.app.data.effectiveLimitAmountPaise
+import com.ledgekit.app.ui.components.CategoryIconBadge
 import com.ledgekit.app.ui.components.LedgeKitCard
 import com.ledgekit.app.ui.components.TactileCircularProgressRing
 import com.ledgekit.app.ui.components.TactileVelocityTokens
@@ -66,6 +73,8 @@ import com.ledgekit.app.viewmodel.FinanceUiState
 
 private const val INITIAL_HISTORY_MONTHS = 5
 private const val LOAD_MORE_STEP = 6
+private const val CHART_HEADROOM_FACTOR = 1.24f
+private const val PERCENT_SCALE = 100
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -208,7 +217,7 @@ private fun BudgetHistoryTrendCard(
 
     val maxSpent = pointsChronological.maxOfOrNull { it.spentPaise } ?: 0L
     val targetPaise = pointsChronological.firstOrNull()?.targetPaise ?: 0L
-    val maxScale = maxOf(maxSpent, targetPaise, 100L).toFloat() * 1.12f
+    val maxScale = maxOf(maxSpent, targetPaise, 100L).toFloat() * CHART_HEADROOM_FACTOR
 
     LedgeKitCard(radius = 20.dp) {
         Column(
@@ -238,16 +247,16 @@ private fun BudgetHistoryTrendCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(148.dp)
+                    .height(156.dp)
                     .clipToBounds()
             ) {
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(148.dp)
+                        .height(156.dp)
                 ) {
                     val padH = 14.dp.toPx()
-                    val padTop = 12.dp.toPx()
+                    val padTop = 18.dp.toPx()
                     val padBottom = 10.dp.toPx()
                     val chartW = (size.width - padH * 2f).coerceAtLeast(1f)
                     val chartH = (size.height - padTop - padBottom).coerceAtLeast(1f)
@@ -361,13 +370,14 @@ private fun BudgetHistoryMonthCard(
         point.utilizationRatio >= 0.85f -> CoreColors.Yellow500
         else -> TactileVelocityTokens.royalBlueCta
     }
+    val hasBreakdown = point.categoryTree.isNotEmpty()
 
     LedgeKitCard(
         radius = 20.dp,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
-            .clickable(onClick = onToggleExpand)
+            .clickable(enabled = hasBreakdown, onClick = onToggleExpand)
     ) {
         Column(
             modifier = Modifier
@@ -382,7 +392,7 @@ private fun BudgetHistoryMonthCard(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
-                        verticalAlignment = Alignment.Bottom,
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
@@ -396,6 +406,14 @@ private fun BudgetHistoryMonthCard(
                             fontSize = LedgeKitTextStyles.Caption5.fontSize,
                             color = cs.textSecondary
                         )
+                        if (hasBreakdown) {
+                            Icon(
+                                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = if (isExpanded) "Collapse breakdown" else "Expand breakdown",
+                                tint = cs.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -412,51 +430,148 @@ private fun BudgetHistoryMonthCard(
                     }
                 }
 
-                Box(contentAlignment = Alignment.Center) {
-                    TactileCircularProgressRing(
-                        progress = point.utilizationRatio.coerceIn(0f, 1f),
-                        size = 54.dp,
-                        strokeWidth = 5.dp,
-                        activeColor = ringColor,
-                        trackColor = cs.surfaceSecondary
-                    )
-                    Text(
-                        text = "${point.utilizationPercent}%",
-                        fontSize = LedgeKitTextStyles.Micro.fontSize,
-                        fontWeight = FontWeight.Bold,
-                        color = if (point.isOverBudget) cs.textError else cs.textPrimary
-                    )
-                }
+                // Single centered percentage inside TactileCircularProgressRing via labelOverride (no double text)
+                TactileCircularProgressRing(
+                    progress = point.utilizationRatio.coerceIn(0f, 1f),
+                    size = 56.dp,
+                    strokeWidth = 5.dp,
+                    activeColor = ringColor,
+                    trackColor = cs.surfaceSecondary,
+                    labelColor = if (point.isOverBudget) cs.textError else cs.textPrimary,
+                    labelOverride = "${point.utilizationPercent}%"
+                )
             }
 
-            if (isExpanded && point.topCategories.isNotEmpty()) {
+            if (isExpanded && point.categoryTree.isNotEmpty()) {
                 HorizontalDivider(color = cs.borderPrimary.copy(alpha = 0.6f))
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(
-                        text = "Top categories in ${point.shortMonth}",
-                        fontSize = LedgeKitTextStyles.Micro.fontSize,
-                        fontWeight = FontWeight.SemiBold,
-                        color = cs.textSecondary
+                BudgetHistoryCategoryTreeSection(
+                    shortMonth = point.shortMonth,
+                    totalSpentPaise = point.spentPaise,
+                    nodes = point.categoryTree,
+                    currencySymbol = currencySymbol
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetHistoryCategoryTreeSection(
+    shortMonth: String,
+    totalSpentPaise: Long,
+    nodes: List<BudgetCategoryTreeNode>,
+    currencySymbol: String
+) {
+    val cs = LedgeKitDesign.colors
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Category Breakdown in $shortMonth",
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.textSecondary
+            )
+            Text(
+                text = "${nodes.size} ${if (nodes.size == 1) "category" else "categories"}",
+                fontSize = LedgeKitTextStyles.Micro.fontSize,
+                color = cs.textTertiary
+            )
+        }
+
+        nodes.forEach { node ->
+            val sharePct = if (totalSpentPaise > 0L) {
+                ((node.spentPaise * PERCENT_SCALE) / totalSpentPaise).toInt()
+            } else {
+                0
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Parent category row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CategoryIconBadge(
+                        iconKey = node.iconName,
+                        fallbackEmoji = CategoryEmojiHelper.emojiFor(node.name, node.iconName),
+                        size = 24.dp,
+                        categoryName = node.name
                     )
-                    point.topCategories.forEach { (catName, amtPaise) ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = catName,
-                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                color = cs.textSecondary,
-                                modifier = Modifier.weight(1f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = formatINR(Money.fromPaise(amtPaise), currencySymbol),
-                                fontSize = LedgeKitTextStyles.Caption5.fontSize,
-                                fontWeight = FontWeight.SemiBold,
-                                color = cs.textPrimary
-                            )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = node.name,
+                            fontSize = LedgeKitTextStyles.Caption4.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            color = cs.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${node.txCount} ${if (node.txCount == 1) "tx" else "txs"} • $sharePct%",
+                            fontSize = LedgeKitTextStyles.Micro.fontSize,
+                            color = cs.textTertiary
+                        )
+                    }
+                    Text(
+                        text = formatINR(Money.fromPaise(node.spentPaise), currencySymbol),
+                        fontSize = LedgeKitTextStyles.Caption4.fontSize,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.textPrimary
+                    )
+                }
+
+                // Indented subcategory rows
+                if (node.subcategories.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        node.subcategories.forEach { sub ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.dp)
+                                        .height(20.dp)
+                                        .background(cs.borderPrimary, RoundedCornerShape(2.dp))
+                                )
+                                CategoryIconBadge(
+                                    iconKey = sub.iconName,
+                                    fallbackEmoji = CategoryEmojiHelper.emojiFor(sub.name, sub.iconName),
+                                    size = 18.dp,
+                                    categoryName = sub.name,
+                                    parentName = node.name
+                                )
+                                Text(
+                                    text = sub.name,
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                    color = cs.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "${sub.txCount}",
+                                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                                    color = cs.textTertiary
+                                )
+                                Spacer(modifier = Modifier.width(2.dp))
+                                Text(
+                                    text = formatINR(Money.fromPaise(sub.spentPaise), currencySymbol),
+                                    fontSize = LedgeKitTextStyles.Caption5.fontSize,
+                                    fontWeight = FontWeight.Medium,
+                                    color = cs.textPrimary
+                                )
+                            }
                         }
                     }
                 }

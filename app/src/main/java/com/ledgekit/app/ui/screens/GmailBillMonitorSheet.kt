@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -467,6 +468,7 @@ private fun PdfUnlockVaultCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -480,8 +482,12 @@ private fun PdfUnlockVaultCard(
                         )
                     }
                 }
-                OutlinedButton(onClick = onAddRuleClick, shape = LedgeKitButtonShape) {
-                    Text("+ Add", fontSize = 12.sp)
+                OutlinedButton(
+                    onClick = onAddRuleClick,
+                    shape = LedgeKitButtonShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Text("+ Add", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
             }
             rules.forEach { rule ->
@@ -502,15 +508,23 @@ private fun PdfUnlockVaultCard(
                                 color = LedgeKitDesign.colors.textSecondary
                             )
                         }
+                        val noPwdNeeded = rule.passwordHint.contains("No password", ignoreCase = true)
+                        val badgeReady = rule.hasPassword || noPwdNeeded
                         Surface(
                             shape = RoundedCornerShape(99.dp),
-                            color = if (rule.hasPassword) CoreColors.Green100 else CoreColors.Yellow100
+                            color = if (badgeReady) CoreColors.Green100 else CoreColors.Yellow100
                         ) {
                             Text(
-                                text = if (rule.hasPassword) "Saved" else "Needs Pwd",
+                                text = when {
+                                    rule.hasPassword -> "Saved"
+                                    noPwdNeeded -> "No Pwd"
+                                    else -> "Needs Pwd"
+                                },
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (rule.hasPassword) CoreColors.Green700 else CoreColors.Yellow700,
+                                color = if (badgeReady) CoreColors.Green700 else CoreColors.Yellow700,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }

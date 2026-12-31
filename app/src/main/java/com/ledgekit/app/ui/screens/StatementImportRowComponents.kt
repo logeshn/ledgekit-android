@@ -33,10 +33,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.VisibilityOff
 import com.ledgekit.app.ui.components.LedgeKitModalDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -86,12 +88,13 @@ internal fun StatementImportEmptyView(
     onSelectSmsRange: (SmsTimeRange) -> Unit,
     onScanSms: () -> Unit,
     onPickFile: () -> Unit,
+    onPickScreenshots: () -> Unit = {},
     onPasteText: () -> Unit,
     onScanGmail: () -> Unit,
     onLoadLiveCaptured: (List<ParsedStatementEntry>, Set<String>) -> Unit
 ) {
     val cs = LedgeKitDesign.colors
-    val formats = remember { listOf("PDF", "CSV", "XLSX", "TSV", "HTML") }
+    val formats = remember { listOf("PDF", "CSV", "XLSX", "PNG / JPG", "HTML") }
 
     Column(
         modifier = modifier
@@ -206,6 +209,29 @@ internal fun StatementImportEmptyView(
                         text = "Choose statement file",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = LedgeKitTextStyles.Body6.fontSize
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onPickScreenshots,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, cs.borderPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Image,
+                        contentDescription = null,
+                        tint = cs.actionPrimary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Import screenshots (PNG / JPG)",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = LedgeKitTextStyles.Body6.fontSize,
+                        color = cs.textPrimary
                     )
                 }
 

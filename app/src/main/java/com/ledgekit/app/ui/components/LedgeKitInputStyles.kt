@@ -21,8 +21,8 @@ fun ledgeKitOutlinedTextFieldColors(): TextFieldColors {
     return OutlinedTextFieldDefaults.colors(
         focusedBorderColor = c.actionPrimary,
         unfocusedBorderColor = c.borderPrimary,
-        focusedContainerColor = c.surfaceSecondary,
-        unfocusedContainerColor = c.surfaceSecondary,
+        focusedContainerColor = Color.Transparent,
+        unfocusedContainerColor = Color.Transparent,
         focusedTextColor = c.textPrimary,
         unfocusedTextColor = c.textPrimary,
         focusedLabelColor = c.actionPrimary,

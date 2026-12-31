@@ -6,6 +6,23 @@ import java.time.ZoneId
 import java.time.format.TextStyle
 import java.util.Locale
 
+data class BudgetSubcategorySpend(
+    val categoryId: Long,
+    val name: String,
+    val iconName: String,
+    val spentPaise: Long,
+    val txCount: Int
+)
+
+data class BudgetCategoryTreeNode(
+    val categoryId: Long?,
+    val name: String,
+    val iconName: String,
+    val spentPaise: Long,
+    val txCount: Int,
+    val subcategories: List<BudgetSubcategorySpend>
+)
+
 data class BudgetMonthHistoryPoint(
     val yearMonth: YearMonth,
     val label: String,
@@ -14,7 +31,8 @@ data class BudgetMonthHistoryPoint(
     val isCurrentPeriod: Boolean,
     val spentPaise: Long,
     val targetPaise: Long,
-    val topCategories: List<Pair<String, Long>>
+    val topCategories: List<Pair<String, Long>>,
+    val categoryTree: List<BudgetCategoryTreeNode> = emptyList()
 ) {
     val utilizationRatio: Float
         get() = if (targetPaise > 0L) (spentPaise.toDouble() / targetPaise.toDouble()).toFloat() else 0f
@@ -30,10 +48,30 @@ data class BudgetMonthHistoryPoint(
     }
 }
 
+private class MutableParentBucket(
+    val categoryId: Long?,
+    val name: String,
+    val iconName: String
+) {
+    var spentPaise: Long = 0L
+    var txCount: Int = 0
+    val subBuckets: MutableMap<Long, MutableSubBucket> = linkedMapOf()
+}
+
+private class MutableSubBucket(
+    val categoryId: Long,
+    val name: String,
+    val iconName: String
+) {
+    var spentPaise: Long = 0L
+    var txCount: Int = 0
+}
+
 /**
  * Pure computation engine for month-by-month historical spending against a [BudgetEntity].
  * Loads all older calendar months back to the earliest relevant expense transaction
- * (capped at [MAX_HISTORY_MONTHS] to keep UI rendering snappy).
+ * (capped at [MAX_HISTORY_MONTHS] to keep UI rendering snappy) with complete parent-to-subcategory
+ * breakdown trees for each month.
  */
 object BudgetHistoryEngine {
 
@@ -61,7 +99,7 @@ object BudgetHistoryEngine {
 
         val currentYm = Instant.ofEpochMilli(nowMillis).atZone(zoneId).let { YearMonth.of(it.year, it.monthValue) }
         val monthTotals = linkedMapOf<YearMonth, Long>()
-        val monthCategoryTotals = hashMapOf<YearMonth, MutableMap<String, Long>>()
+        val monthTrees = hashMapOf<YearMonth, MutableMap<String, MutableParentBucket>>()
         var earliestYm = currentYm
 
         for (tx in scoped) {
@@ -77,9 +115,12 @@ object BudgetHistoryEngine {
             val paise = tx.effectiveAmountPaise
             monthTotals[ym] = (monthTotals[ym] ?: 0L) + paise
 
-            val catName = resolveTopCategoryName(tx.categoryId, catById)
-            val perMonth = monthCategoryTotals.getOrPut(ym) { hashMapOf() }
-            perMonth[catName] = (perMonth[catName] ?: 0L) + paise
+            accumulateCategoryTree(
+                perMonth = monthTrees.getOrPut(ym) { linkedMapOf() },
+                categoryId = tx.categoryId,
+                paise = paise,
+                catById = catById
+            )
         }
 
         val oldestAllowed = currentYm.minusMonths((MAX_HISTORY_MONTHS - 1).toLong())
@@ -92,12 +133,8 @@ object BudgetHistoryEngine {
             val isCurrent = cursor == currentYm
             val monthFull = cursor.month.getDisplayName(TextStyle.FULL, Locale.US)
             val monthShort = cursor.month.getDisplayName(TextStyle.SHORT, Locale.US)
-            val topCats = monthCategoryTotals[cursor]
-                ?.entries
-                ?.sortedByDescending { it.value }
-                ?.take(TOP_CATEGORIES_LIMIT)
-                ?.map { it.key to it.value }
-                .orEmpty()
+            val tree = buildCategoryTree(monthTrees[cursor])
+            val topCats = tree.take(TOP_CATEGORIES_LIMIT).map { it.name to it.spentPaise }
 
             points.add(
                 BudgetMonthHistoryPoint(
@@ -108,12 +145,75 @@ object BudgetHistoryEngine {
                     isCurrentPeriod = isCurrent,
                     spentPaise = monthTotals[cursor] ?: 0L,
                     targetPaise = targetPaise,
-                    topCategories = topCats
+                    topCategories = topCats,
+                    categoryTree = tree
                 )
             )
             cursor = cursor.minusMonths(1)
         }
         return points
+    }
+
+    private fun accumulateCategoryTree(
+        perMonth: MutableMap<String, MutableParentBucket>,
+        categoryId: Long,
+        paise: Long,
+        catById: Map<Long, CategoryEntity>
+    ) {
+        val cat = catById[categoryId]
+        val parent = cat?.parentCategoryId?.let { catById[it] }
+        val rootCat = parent ?: cat
+        val parentKey = rootCat?.id?.toString() ?: "uncategorized"
+        val bucket = perMonth.getOrPut(parentKey) {
+            MutableParentBucket(
+                categoryId = rootCat?.id,
+                name = rootCat?.name ?: "Uncategorized",
+                iconName = rootCat?.iconKey ?: "category"
+            )
+        }
+        bucket.spentPaise += paise
+        bucket.txCount += 1
+
+        if (parent != null && cat != null) {
+            val sub = bucket.subBuckets.getOrPut(cat.id) {
+                MutableSubBucket(
+                    categoryId = cat.id,
+                    name = cat.name,
+                    iconName = cat.iconKey
+                )
+            }
+            sub.spentPaise += paise
+            sub.txCount += 1
+        }
+    }
+
+    private fun buildCategoryTree(
+        buckets: Map<String, MutableParentBucket>?
+    ): List<BudgetCategoryTreeNode> {
+        if (buckets.isNullOrEmpty()) return emptyList()
+        return buckets.values
+            .sortedByDescending { it.spentPaise }
+            .map { parent ->
+                val subs = parent.subBuckets.values
+                    .sortedByDescending { it.spentPaise }
+                    .map { sub ->
+                        BudgetSubcategorySpend(
+                            categoryId = sub.categoryId,
+                            name = sub.name,
+                            iconName = sub.iconName,
+                            spentPaise = sub.spentPaise,
+                            txCount = sub.txCount
+                        )
+                    }
+                BudgetCategoryTreeNode(
+                    categoryId = parent.categoryId,
+                    name = parent.name,
+                    iconName = parent.iconName,
+                    spentPaise = parent.spentPaise,
+                    txCount = parent.txCount,
+                    subcategories = subs
+                )
+            }
     }
 
     private fun buildAllowedCategoryIds(
@@ -133,11 +233,5 @@ object BudgetHistoryEngine {
             }
         }
         return ids
-    }
-
-    private fun resolveTopCategoryName(categoryId: Long, catById: Map<Long, CategoryEntity>): String {
-        val cat = catById[categoryId] ?: return "Uncategorized"
-        val parent = cat.parentCategoryId?.let { catById[it] }
-        return parent?.name ?: cat.name
     }
 }

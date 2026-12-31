@@ -183,8 +183,8 @@ internal fun AddTransactionStepSheetsOverlay(
     val sheetDark = sheetCs.surfacePrimary
     val cardDark = sheetCs.surfaceSecondary
     val fieldDark = sheetCs.surfaceSecondary
-    val pillAccent = CoreColors.Grayscale300
-    val pillAccentText = CoreColors.Grayscale900
+    val pillAccent = sheetCs.actionPrimary
+    val pillAccentText = CoreColors.Grayscale00
 
     Box(
         modifier = Modifier

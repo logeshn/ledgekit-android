@@ -4,6 +4,7 @@ import com.ledgekit.app.security.BiometricAuthHelper
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.Toast
@@ -70,6 +71,7 @@ class MainActivity : FragmentActivity() {
 
     private val pendingWidgetAction = mutableStateOf<String?>(null)
     private val pendingSplitDeepLinkData = mutableStateOf<String?>(null)
+    private val pendingSharedImageUris = mutableStateOf<List<Uri>>(emptyList())
 
     private fun extractIncomingIntent(intent: Intent?) {
         if (intent == null) return
@@ -83,6 +85,26 @@ class MainActivity : FragmentActivity() {
             val payload = data.getQueryParameter("d") ?: data.fragment
             if (!payload.isNullOrBlank()) {
                 pendingSplitDeepLinkData.value = payload
+            }
+        }
+        when (intent.action) {
+            Intent.ACTION_SEND -> {
+                if (intent.type?.startsWith("image/") == true) {
+                    @Suppress("DEPRECATION")
+                    val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                    if (uri != null) {
+                        pendingSharedImageUris.value = listOf(uri)
+                    }
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                if (intent.type?.startsWith("image/") == true) {
+                    @Suppress("DEPRECATION")
+                    val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+                    if (!uris.isNullOrEmpty()) {
+                        pendingSharedImageUris.value = uris
+                    }
+                }
             }
         }
     }
@@ -389,6 +411,14 @@ class MainActivity : FragmentActivity() {
             }
 
             // Consume incoming ledgekit://split?d=... deep links only after biometric unlock & user confirmation
+            val incomingSharedImages by pendingSharedImageUris
+            LaunchedEffect(incomingSharedImages, state.biometricLockEnabled, isUnlocked) {
+                val canOpen = !state.biometricLockEnabled || isUnlocked
+                if (incomingSharedImages.isNotEmpty() && canOpen) {
+                    navigateToOverlay(LedgeKitRoute.StatementImport)
+                }
+            }
+
             val incomingSplitPayload by pendingSplitDeepLinkData
             LaunchedEffect(incomingSplitPayload, state.biometricLockEnabled, isUnlocked) {
                 val payload = incomingSplitPayload
@@ -970,7 +1000,9 @@ class MainActivity : FragmentActivity() {
                                         onRelockRestored = { suppressNextRelock = false },
                                         onSaveUpiCategoryRule = vm::saveUpiCategoryRule,
                                         onUpdateTransaction = vm::updateTransaction,
-                                        onImportTransactions = vm::importStatementTransactions
+                                        onImportTransactions = vm::importStatementTransactions,
+                                        initialSharedImageUris = pendingSharedImageUris.value,
+                                        onConsumeSharedImages = { pendingSharedImageUris.value = emptyList() }
                                     )
                                 }
                                 composable(LedgeKitRoute.Hub2027.route) {
