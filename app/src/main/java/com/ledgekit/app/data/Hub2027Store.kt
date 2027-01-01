@@ -16,8 +16,8 @@ enum class PreferredUpiApp(
     val shortLabel: String,
     val packageName: String?
 ) {
-    PAYTM("paytm", "Paytm (Direct)", "Paytm", "net.one97.paytm"),
     BHIM("bhim", "BHIM (Direct)", "BHIM", "in.org.npci.upiapp"),
+    PAYTM("paytm", "Paytm (Direct)", "Paytm", "net.one97.paytm"),
     ASK("ask", "Ask Every Time", "UPI", null),
     PHONEPE_COPY("phonepe_copy", "Copy UPI & Open PhonePe", "PhonePe", "com.phonepe.app"),
     GPAY_COPY("gpay_copy", "Copy UPI & Open GPay", "GPay", "com.google.android.apps.nbu.paisa.user");
@@ -27,7 +27,7 @@ enum class PreferredUpiApp(
 
     companion object {
         fun fromId(id: String?): PreferredUpiApp =
-            entries.firstOrNull { it.id == id } ?: PAYTM
+            entries.firstOrNull { it.id == id } ?: BHIM
     }
 }
 
@@ -302,8 +302,12 @@ object Hub2027Store {
         note: String
     ): String {
         val encPa = URLEncoder.encode(vpa.trim(), "UTF-8")
+            .replace("%40", "@")
+            .replace("+", "%20")
         val encPn = URLEncoder.encode(payeeName.trim().ifBlank { DEFAULT_PAYEE_NAME }, "UTF-8")
+            .replace("+", "%20")
         val encTn = URLEncoder.encode(note.trim(), "UTF-8")
+            .replace("+", "%20")
         return "upi://pay?pa=$encPa&pn=$encPn&am=$amountInr.00&cu=INR&tn=$encTn"
     }
 

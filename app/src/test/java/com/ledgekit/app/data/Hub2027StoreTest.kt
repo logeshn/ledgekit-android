@@ -63,9 +63,12 @@ class Hub2027StoreTest {
     @Test
     fun buildUpiPaymentUri_andResponseSuccessParser_workCorrectly() {
         val uri = Hub2027Store.buildUpiPaymentUri("user.vault@okicici", "2027 Vault", 75, "Day 13")
-        assertTrue(uri.startsWith("upi://pay?pa="))
+        assertTrue(uri.startsWith("upi://pay?pa=user.vault@okicici&pn=2027%20Vault"))
+        assertFalse(uri.contains("%40"))
+        assertFalse(uri.contains("+"))
         assertTrue(uri.contains("am=75.00"))
         assertTrue(uri.contains("cu=INR"))
+        assertTrue(uri.contains("tn=Day%2013"))
 
         assertTrue(Hub2027Store.isUpiResponseSuccess("txnId=123&Status=SUCCESS&ApprovalRefNo=99"))
         assertTrue(Hub2027Store.isUpiResponseSuccess("status=success"))
@@ -111,15 +114,15 @@ class Hub2027StoreTest {
     }
 
     @Test
-    fun preferredUpiApp_defaultsToPaytmAndMapsAllOptions() {
-        assertEquals(PreferredUpiApp.PAYTM, PreferredUpiApp.fromId(null))
-        assertEquals(PreferredUpiApp.PAYTM, PreferredUpiApp.fromId("unknown"))
-        assertEquals("net.one97.paytm", PreferredUpiApp.PAYTM.packageName)
-        assertFalse(PreferredUpiApp.PAYTM.usesCopyAndOpenLauncher)
-
-        assertEquals(PreferredUpiApp.BHIM, PreferredUpiApp.fromId("bhim"))
+    fun preferredUpiApp_defaultsToBhimAndMapsAllOptions() {
+        assertEquals(PreferredUpiApp.BHIM, PreferredUpiApp.fromId(null))
+        assertEquals(PreferredUpiApp.BHIM, PreferredUpiApp.fromId("unknown"))
         assertEquals("in.org.npci.upiapp", PreferredUpiApp.BHIM.packageName)
         assertFalse(PreferredUpiApp.BHIM.usesCopyAndOpenLauncher)
+
+        assertEquals(PreferredUpiApp.PAYTM, PreferredUpiApp.fromId("paytm"))
+        assertEquals("net.one97.paytm", PreferredUpiApp.PAYTM.packageName)
+        assertFalse(PreferredUpiApp.PAYTM.usesCopyAndOpenLauncher)
 
         assertEquals(PreferredUpiApp.ASK, PreferredUpiApp.fromId("ask"))
         assertNull(PreferredUpiApp.ASK.packageName)

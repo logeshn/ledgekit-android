@@ -583,9 +583,11 @@ object SplitBillsStore {
     fun buildUpiPayUrl(upiId: String, payeeName: String, amount: Double, note: String): String? {
         val cleanUpi = upiId.trim()
         if (!UPI_ID_REGEX.matches(cleanUpi)) return null
-        val encUpi = URLEncoder.encode(cleanUpi, "UTF-8")
+        val encUpi = cleanUpi
         val encName = URLEncoder.encode(payeeName.ifBlank { "Split Settlement" }, "UTF-8")
+            .replace("+", "%20")
         val encNote = URLEncoder.encode(note.take(40), "UTF-8")
+            .replace("+", "%20")
         val amtStr = "%.2f".format(Locale.US, amount)
         return "upi://pay?pa=$encUpi&pn=$encName&am=$amtStr&cu=INR&tn=$encNote"
     }

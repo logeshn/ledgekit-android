@@ -75,7 +75,7 @@ class SplitBillsStoreTest {
         assertEquals(null, SplitBillsStore.buildUpiPayUrl("not-a-upi", "Trip", 500.0, "Dinner"))
         val valid = SplitBillsStore.buildUpiPayUrl("alice.pay_1@okhdfcbank", "Trip", 500.0, "Dinner")
         assertNotNull(valid)
-        assertTrue(valid!!.startsWith("upi://pay?pa=alice.pay_1%40okhdfcbank&pn="))
+        assertTrue(valid!!.startsWith("upi://pay?pa=alice.pay_1@okhdfcbank&pn="))
 
         val html = SplitBillsStore.buildStandaloneHtmlReport(
             SplitGroup(

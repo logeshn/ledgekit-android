@@ -1108,7 +1108,7 @@ private fun TargetUpiSetupDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Stored locally on your phone. Paytm is set as default to push payments directly to the Paytm app.",
+                    text = "Stored locally on your phone. BHIM is set as default for direct 1-tap UPI handoff.",
                     style = LedgeKitTextStyles.Caption5
                 )
                 OutlinedTextField(
