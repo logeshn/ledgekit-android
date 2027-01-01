@@ -10,6 +10,27 @@ import java.time.format.DateTimeFormatter
 import java.util.Calendar
 import java.util.Locale
 
+enum class PreferredUpiApp(
+    val id: String,
+    val displayName: String,
+    val shortLabel: String,
+    val packageName: String?
+) {
+    PAYTM("paytm", "Paytm (Direct)", "Paytm", "net.one97.paytm"),
+    BHIM("bhim", "BHIM (Direct)", "BHIM", "in.org.npci.upiapp"),
+    ASK("ask", "Ask Every Time", "UPI", null),
+    PHONEPE_COPY("phonepe_copy", "Copy UPI & Open PhonePe", "PhonePe", "com.phonepe.app"),
+    GPAY_COPY("gpay_copy", "Copy UPI & Open GPay", "GPay", "com.google.android.apps.nbu.paisa.user");
+
+    val usesCopyAndOpenLauncher: Boolean
+        get() = this == PHONEPE_COPY || this == GPAY_COPY
+
+    companion object {
+        fun fromId(id: String?): PreferredUpiApp =
+            entries.firstOrNull { it.id == id } ?: PAYTM
+    }
+}
+
 data class VaultDepositRecord(
     val dayKey: String,
     val amountInr: Int,
@@ -94,6 +115,7 @@ object Hub2027Store {
     private const val PREFS_NAME = "ledgekit_hub_2027_v1"
     private const val KEY_TARGET_UPI = "vault_target_upi_id"
     private const val KEY_TARGET_NAME = "vault_target_payee_name"
+    private const val KEY_PREFERRED_UPI_APP = "vault_preferred_upi_app"
     private const val KEY_UNLOCK_MILLIS = "vault_unlock_millis"
     private const val KEY_DEPOSITS_JSON = "vault_deposits_json"
     private const val KEY_MOTTO_JSON = "motto_2027_json"
@@ -142,6 +164,15 @@ object Hub2027Store {
         prefs(context).edit()
             .putString(KEY_TARGET_UPI, upiId.trim())
             .putString(KEY_TARGET_NAME, payeeName.trim().ifBlank { DEFAULT_PAYEE_NAME })
+            .apply()
+    }
+
+    fun getPreferredUpiApp(context: Context): PreferredUpiApp =
+        PreferredUpiApp.fromId(prefs(context).getString(KEY_PREFERRED_UPI_APP, null))
+
+    fun savePreferredUpiApp(context: Context, app: PreferredUpiApp) {
+        prefs(context).edit()
+            .putString(KEY_PREFERRED_UPI_APP, app.id)
             .apply()
     }
 

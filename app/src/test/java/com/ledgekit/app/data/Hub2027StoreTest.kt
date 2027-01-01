@@ -109,4 +109,24 @@ class Hub2027StoreTest {
         assertTrue(Hub2027Store.parsePlanJson("{}").isFailure)
         assertTrue(Hub2027Store.parsePlanJson("not json").isFailure)
     }
+
+    @Test
+    fun preferredUpiApp_defaultsToPaytmAndMapsAllOptions() {
+        assertEquals(PreferredUpiApp.PAYTM, PreferredUpiApp.fromId(null))
+        assertEquals(PreferredUpiApp.PAYTM, PreferredUpiApp.fromId("unknown"))
+        assertEquals("net.one97.paytm", PreferredUpiApp.PAYTM.packageName)
+        assertFalse(PreferredUpiApp.PAYTM.usesCopyAndOpenLauncher)
+
+        assertEquals(PreferredUpiApp.BHIM, PreferredUpiApp.fromId("bhim"))
+        assertEquals("in.org.npci.upiapp", PreferredUpiApp.BHIM.packageName)
+        assertFalse(PreferredUpiApp.BHIM.usesCopyAndOpenLauncher)
+
+        assertEquals(PreferredUpiApp.ASK, PreferredUpiApp.fromId("ask"))
+        assertNull(PreferredUpiApp.ASK.packageName)
+
+        assertEquals(PreferredUpiApp.PHONEPE_COPY, PreferredUpiApp.fromId("phonepe_copy"))
+        assertTrue(PreferredUpiApp.PHONEPE_COPY.usesCopyAndOpenLauncher)
+        assertEquals(PreferredUpiApp.GPAY_COPY, PreferredUpiApp.fromId("gpay_copy"))
+        assertTrue(PreferredUpiApp.GPAY_COPY.usesCopyAndOpenLauncher)
+    }
 }

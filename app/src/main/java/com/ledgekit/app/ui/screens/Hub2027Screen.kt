@@ -1,6 +1,5 @@
 package com.ledgekit.app.ui.screens
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -61,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ledgekit.app.data.DailyReminderNotificationManager
 import com.ledgekit.app.data.Hub2027Store
+import com.ledgekit.app.data.PreferredUpiApp
 import com.ledgekit.app.data.VaultDepositRecord
 import com.ledgekit.app.ui.components.LedgeKitButton
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
@@ -100,6 +100,7 @@ fun Hub2027Screen(
     var deposits by remember { mutableStateOf(Hub2027Store.loadDeposits(ctx)) }
     var targetUpiId by remember { mutableStateOf(Hub2027Store.getTargetUpiId(ctx)) }
     var targetPayeeName by remember { mutableStateOf(Hub2027Store.getTargetPayeeName(ctx)) }
+    var preferredUpiApp by remember { mutableStateOf(Hub2027Store.getPreferredUpiApp(ctx)) }
     val unlockMillis = remember { Hub2027Store.getUnlockDateMillis(ctx) }
 
     var motto by remember { mutableStateOf(Hub2027Store.loadMotto(ctx)) }
@@ -156,30 +157,6 @@ fun Hub2027Screen(
         Hub2027Store.hasDepositedOnDay(deposits, todayKey)
     }
 
-    val upiLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val rawResp = result.data?.getStringExtra("response")
-        val pendingAmt = pendingTransferAmount
-        if (result.resultCode == Activity.RESULT_OK &&
-            pendingAmt != null &&
-            Hub2027Store.isUpiResponseSuccess(rawResp)
-        ) {
-            val (ok, msg) = Hub2027Store.recordTodayDeposit(ctx, pendingAmt, todayKey)
-            if (ok) {
-                deposits = Hub2027Store.loadDeposits(ctx)
-                amountInput = ""
-                pendingTransferAmount = null
-            }
-            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
-        } else if (pendingAmt != null) {
-            Toast.makeText(
-                ctx,
-                "Finished in your UPI app? Tap \"Seal Today\" to record it.",
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
 
     Column(
         modifier = Modifier
@@ -226,6 +203,7 @@ fun Hub2027Screen(
                         VaultDailyDepositCard(
                             today = today,
                             targetUpiId = targetUpiId,
+                            preferredUpiApp = preferredUpiApp,
                             amountInput = amountInput,
                             depositedToday = depositedToday,
                             deposits = deposits,
@@ -239,23 +217,14 @@ fun Hub2027Screen(
                                     Toast.makeText(ctx, "Set your Target UPI ID first.", Toast.LENGTH_SHORT).show()
                                 } else {
                                     pendingTransferAmount = validAmount
-                                    val uri = Hub2027Store.buildUpiPaymentUri(
-                                        vpa = targetUpiId,
+                                    launchExternalUpiApp(
+                                        context = ctx,
+                                        preferredApp = preferredUpiApp,
+                                        upiId = targetUpiId,
                                         payeeName = targetPayeeName,
                                         amountInr = validAmount,
                                         note = "2027 Vault $todayKey"
                                     )
-                                    val payIntent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
-                                    val chooser = Intent.createChooser(payIntent, "Pay ₹$validAmount via UPI")
-                                    runCatching {
-                                        upiLauncher.launch(chooser)
-                                    }.onFailure {
-                                        Toast.makeText(
-                                            ctx,
-                                            "No UPI app found. Copy UPI ID and confirm manually.",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
                                 }
                             }
                         )
@@ -332,13 +301,16 @@ fun Hub2027Screen(
         TargetUpiSetupDialog(
             initialUpiId = targetUpiId,
             initialPayeeName = targetPayeeName,
+            initialPreferredApp = preferredUpiApp,
             onDismiss = { showUpiSetupDialog = false },
-            onSave = { vpa, name ->
+            onSave = { vpa, name, app ->
                 Hub2027Store.saveTargetUpi(ctx, vpa, name)
+                Hub2027Store.savePreferredUpiApp(ctx, app)
                 targetUpiId = Hub2027Store.getTargetUpiId(ctx)
                 targetPayeeName = Hub2027Store.getTargetPayeeName(ctx)
+                preferredUpiApp = Hub2027Store.getPreferredUpiApp(ctx)
                 showUpiSetupDialog = false
-                Toast.makeText(ctx, "Target UPI ID saved", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "UPI settings saved (${app.shortLabel})", Toast.LENGTH_SHORT).show()
             }
         )
     }
@@ -663,6 +635,7 @@ private fun VaultHeroMiniStat(
 private fun VaultDailyDepositCard(
     today: LocalDate,
     targetUpiId: String,
+    preferredUpiApp: PreferredUpiApp,
     amountInput: String,
     depositedToday: Boolean,
     deposits: List<VaultDepositRecord>,
@@ -742,7 +715,7 @@ private fun VaultDailyDepositCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Target Self-Transfer UPI ID",
+                            text = "Target UPI · via ${preferredUpiApp.shortLabel}",
                             style = LedgeKitTextStyles.MicroSm,
                             color = cs.textTertiary
                         )
@@ -815,7 +788,8 @@ private fun VaultDailyDepositCard(
                 text = when {
                     depositedToday -> "Today's Vault Deposit Sealed ✓"
                     duplicateRecord != null -> "Amount already used — pick another"
-                    canPay -> "Pay ₹$parsedAmount via UPI & Seal Day"
+                    canPay && preferredUpiApp.usesCopyAndOpenLauncher -> "Copy UPI & Open ${preferredUpiApp.shortLabel} (₹$parsedAmount)"
+                    canPay -> "Pay ₹$parsedAmount via ${preferredUpiApp.shortLabel} & Seal Day"
                     else -> "Enter a unique amount to pay via UPI"
                 },
                 onClick = { if (parsedAmount != null) onStartUpiTransfer(parsedAmount) },
@@ -1119,19 +1093,22 @@ private fun CalendarMonthNavButton(
 private fun TargetUpiSetupDialog(
     initialUpiId: String,
     initialPayeeName: String,
+    initialPreferredApp: PreferredUpiApp,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit
+    onSave: (String, String, PreferredUpiApp) -> Unit
 ) {
+    val cs = LedgeKitDesign.colors
     var vpa by remember { mutableStateOf(initialUpiId) }
     var name by remember { mutableStateOf(initialPayeeName) }
+    var selectedApp by remember { mutableStateOf(initialPreferredApp) }
 
     LedgeKitModalDialog(
         onDismissRequest = onDismiss,
         title = { Text("Target Investment UPI ID") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Stored locally on your phone for 1-tap daily self-transfer.",
+                    text = "Stored locally on your phone. Paytm is set as default to push payments directly to the Paytm app.",
                     style = LedgeKitTextStyles.Caption5
                 )
                 OutlinedTextField(
@@ -1153,12 +1130,58 @@ private fun TargetUpiSetupDialog(
                     colors = ledgeKitOutlinedTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    text = "Preferred UPI App",
+                    style = LedgeKitTextStyles.Micro,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.textSecondary
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PreferredUpiApp.entries.forEach { app ->
+                        val active = selectedApp == app
+                        Surface(
+                            shape = RoundedCornerShape(LedgeKitRadius.R12),
+                            color = if (active) cs.surfacePrimarySubtle else cs.surfaceSecondary,
+                            border = BorderStroke(
+                                1.dp,
+                                if (active) cs.actionPrimary else cs.borderPrimary
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(LedgeKitRadius.R12))
+                                .clickable { selectedApp = app }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = app.displayName,
+                                    style = LedgeKitTextStyles.Caption3,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (active) cs.actionPrimary else cs.textPrimary
+                                )
+                                if (active) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected",
+                                        tint = cs.actionPrimary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             LedgeKitButton(
-                text = "Save UPI ID",
-                onClick = { onSave(vpa, name) },
+                text = "Save UPI Settings",
+                onClick = { onSave(vpa, name, selectedApp) },
                 enabled = vpa.trim().contains("@"),
                 type = LedgeKitButtonType.Primary,
                 size = LedgeKitButtonSize.Sm
@@ -1223,4 +1246,88 @@ private fun UpiTransferConfirmDialog(
             )
         }
     )
+}
+
+private fun launchExternalUpiApp(
+    context: Context,
+    preferredApp: PreferredUpiApp,
+    upiId: String,
+    payeeName: String,
+    amountInr: Int,
+    note: String
+) {
+    if (preferredApp.usesCopyAndOpenLauncher) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Target UPI ID", upiId))
+        val launchIntent = preferredApp.packageName?.let {
+            context.packageManager.getLaunchIntentForPackage(it)
+        }
+        if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Toast.makeText(
+                context,
+                "Copied $upiId · Pay ₹$amountInr in ${preferredApp.shortLabel}",
+                Toast.LENGTH_LONG
+            ).show()
+            context.startActivity(launchIntent)
+        } else {
+            Toast.makeText(
+                context,
+                "${preferredApp.shortLabel} not installed. $upiId copied to clipboard.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+        return
+    }
+
+    val uri = Uri.parse(
+        Hub2027Store.buildUpiPaymentUri(
+            vpa = upiId,
+            payeeName = payeeName,
+            amountInr = amountInr,
+            note = note
+        )
+    )
+    val baseIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    val targetPkg = preferredApp.packageName
+    if (targetPkg != null) {
+        val targeted = Intent(baseIntent).setPackage(targetPkg)
+        if (targeted.resolveActivity(context.packageManager) != null) {
+            context.startActivity(targeted)
+            return
+        }
+        val fallbackApp = if (preferredApp == PreferredUpiApp.PAYTM) {
+            PreferredUpiApp.BHIM
+        } else {
+            PreferredUpiApp.PAYTM
+        }
+        val fallbackTargeted = fallbackApp.packageName?.let { Intent(baseIntent).setPackage(it) }
+        if (fallbackTargeted != null && fallbackTargeted.resolveActivity(context.packageManager) != null) {
+            Toast.makeText(
+                context,
+                "${preferredApp.shortLabel} not found — opening ${fallbackApp.shortLabel}.",
+                Toast.LENGTH_SHORT
+            ).show()
+            context.startActivity(fallbackTargeted)
+            return
+        }
+    }
+
+    val chooser = Intent.createChooser(baseIntent, "Pay ₹$amountInr via UPI").apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching {
+        context.startActivity(chooser)
+    }.onFailure {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Target UPI ID", upiId))
+        Toast.makeText(
+            context,
+            "No UPI app found. Copied $upiId to clipboard.",
+            Toast.LENGTH_LONG
+        ).show()
+    }
 }
