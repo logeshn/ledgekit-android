@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -30,6 +32,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,6 +45,18 @@ import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.text.DateFormatSymbols
 import java.util.Calendar
 import java.util.Locale
+
+private const val CALENDAR_SWIPE_THRESHOLD_PX = 72f
+private const val CALENDAR_MAX_DRAG_PREVIEW_PX = 96f
+private const val MONTHS_IN_YEAR = 12
+private const val MONTH_JUMP_COLUMNS = 3
+
+private fun shiftCalendarMonth(year: Int, month: Int, delta: Int): Pair<Int, Int> {
+    val total = year * MONTHS_IN_YEAR + month + delta
+    val newYear = Math.floorDiv(total, MONTHS_IN_YEAR)
+    val newMonth = Math.floorMod(total, MONTHS_IN_YEAR)
+    return newYear to newMonth
+}
 
 @Composable
 fun LedgeKitDatePickerDialog(
@@ -58,16 +74,8 @@ fun LedgeKitDatePickerDialog(
     var selDay by remember(initialMillis) { mutableIntStateOf(initCal.get(Calendar.DAY_OF_MONTH)) }
     var calYear by remember(initialMillis) { mutableIntStateOf(selYear) }
     var calMonth by remember(initialMillis) { mutableIntStateOf(selMonth) }
+    var showMonthJump by remember(initialMillis) { mutableStateOf(false) }
 
-    val monthCal = remember(calYear, calMonth) {
-        Calendar.getInstance().apply {
-            set(Calendar.YEAR, calYear)
-            set(Calendar.MONTH, calMonth)
-            set(Calendar.DAY_OF_MONTH, 1)
-        }
-    }
-    val firstDowOffset = monthCal.get(Calendar.DAY_OF_WEEK) - 1
-    val daysInMonth = monthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
     val monthFullName = remember(calMonth) { DateFormatSymbols(Locale.US).months[calMonth] }
     val today = remember { Calendar.getInstance() }
 
@@ -78,21 +86,40 @@ fun LedgeKitDatePickerDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(24.dp),
+                .padding(horizontal = 18.dp),
+            shape = RoundedCornerShape(22.dp),
             color = c.surfacePrimary,
             border = BorderStroke(1.dp, c.borderPrimary)
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = title,
-                    color = c.textPrimary,
-                    fontSize = LedgeKitTextStyles.Title2.fontSize,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        color = c.textPrimary,
+                        fontSize = LedgeKitTextStyles.Title2.fontSize,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = c.actionPrimary.copy(alpha = 0.1f),
+                        border = BorderStroke(1.dp, c.actionPrimary.copy(alpha = 0.28f))
+                    ) {
+                        Text(
+                            text = "← Swipe month →",
+                            color = c.actionPrimary,
+                            fontSize = LedgeKitTextStyles.MicroSm.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
 
                 // Quick date chips
                 Row(
@@ -100,25 +127,33 @@ fun LedgeKitDatePickerDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf("Today" to 0, "Yesterday" to -1, "2 days ago" to -2).forEach { (lbl, offset) ->
+                        val chipCal = remember(offset) {
+                            Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, offset) }
+                        }
+                        val isChipSel = selYear == chipCal.get(Calendar.YEAR) &&
+                            selMonth == chipCal.get(Calendar.MONTH) &&
+                            selDay == chipCal.get(Calendar.DAY_OF_MONTH)
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = c.surfaceSecondary,
-                            border = BorderStroke(1.dp, c.borderPrimary),
-                            modifier = Modifier.clickable {
-                                val t = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, offset) }
-                                selYear = t.get(Calendar.YEAR)
-                                selMonth = t.get(Calendar.MONTH)
-                                selDay = t.get(Calendar.DAY_OF_MONTH)
-                                calYear = selYear
-                                calMonth = selMonth
-                            }
+                            color = if (isChipSel) c.actionPrimary.copy(alpha = 0.12f) else c.surfaceSecondary,
+                            border = BorderStroke(1.dp, if (isChipSel) c.actionPrimary else c.borderPrimary),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    selYear = chipCal.get(Calendar.YEAR)
+                                    selMonth = chipCal.get(Calendar.MONTH)
+                                    selDay = chipCal.get(Calendar.DAY_OF_MONTH)
+                                    calYear = selYear
+                                    calMonth = selMonth
+                                    showMonthJump = false
+                                }
                         ) {
                             Text(
                                 text = lbl,
-                                color = c.textSecondary,
+                                color = if (isChipSel) c.actionPrimary else c.textSecondary,
                                 fontSize = LedgeKitTextStyles.Caption5.fontSize,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                     }
@@ -135,39 +170,46 @@ fun LedgeKitDatePickerDialog(
                         color = c.surfaceSecondary,
                         border = BorderStroke(1.dp, c.borderPrimary),
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable {
-                                if (calMonth == 0) {
-                                    calMonth = 11
-                                    calYear -= 1
-                                } else {
-                                    calMonth -= 1
-                                }
+                                val (ny, nm) = shiftCalendarMonth(calYear, calMonth, -1)
+                                calYear = ny
+                                calMonth = nm
+                                showMonthJump = false
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Text("‹", color = c.textPrimary, fontSize = LedgeKitTextStyles.Title2.fontSize, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    Text(
-                        text = "$monthFullName $calYear",
-                        color = c.textPrimary,
-                        fontSize = LedgeKitTextStyles.Body6.fontSize,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Transparent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { showMonthJump = !showMonthJump }
+                    ) {
+                        Text(
+                            text = "$monthFullName $calYear ▾",
+                            color = c.textPrimary,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = c.surfaceSecondary,
                         border = BorderStroke(1.dp, c.borderPrimary),
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable {
-                                if (calMonth == 11) {
-                                    calMonth = 0
-                                    calYear += 1
-                                } else {
-                                    calMonth += 1
-                                }
+                                val (ny, nm) = shiftCalendarMonth(calYear, calMonth, 1)
+                                calYear = ny
+                                calMonth = nm
+                                showMonthJump = false
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -176,89 +218,48 @@ fun LedgeKitDatePickerDialog(
                     }
                 }
 
-                // Weekday header
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
-                        Text(
-                            text = d,
-                            color = c.textTertiary,
-                            fontSize = LedgeKitTextStyles.Micro.fontSize,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                // Calendar grid
-                val totalCells = firstDowOffset + daysInMonth
-                val rows = (totalCells + 6) / 7
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (r in 0 until rows) {
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            for (col in 0 until 7) {
-                                val idx = r * 7 + col
-                                val dayNum = idx - firstDowOffset + 1
-                                if (dayNum in 1..daysInMonth) {
-                                    val isSel = calYear == selYear && calMonth == selMonth && dayNum == selDay
-                                    val isToday = calYear == today.get(Calendar.YEAR) &&
-                                        calMonth == today.get(Calendar.MONTH) &&
-                                        dayNum == today.get(Calendar.DAY_OF_MONTH)
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(36.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(if (isSel) c.actionPrimary else Color.Transparent)
-                                            .then(
-                                                if (!isSel && isToday) {
-                                                    Modifier.border(1.dp, c.actionPrimary, RoundedCornerShape(8.dp))
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
-                                            .clickable {
-                                                selYear = calYear
-                                                selMonth = calMonth
-                                                selDay = dayNum
-                                            }
-                                    ) {
-                                        Text(
-                                            text = dayNum.toString(),
-                                            color = when {
-                                                isSel -> CoreColors.Grayscale00
-                                                isToday -> c.actionPrimary
-                                                else -> c.textPrimary
-                                            },
-                                            fontSize = LedgeKitTextStyles.Body6.fontSize,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-                                } else {
-                                    Spacer(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(36.dp)
-                                    )
-                                }
-                            }
+                if (showMonthJump) {
+                    CalendarMonthJumpGrid(
+                        activeMonth = calMonth,
+                        onPickMonth = { picked ->
+                            calMonth = picked
+                            showMonthJump = false
                         }
-                    }
+                    )
+                } else {
+                    CalendarSwipeableMonthGrid(
+                        calYear = calYear,
+                        calMonth = calMonth,
+                        selYear = selYear,
+                        selMonth = selMonth,
+                        selDay = selDay,
+                        today = today,
+                        onSwipeMonth = { delta ->
+                            val (ny, nm) = shiftCalendarMonth(calYear, calMonth, delta)
+                            calYear = ny
+                            calMonth = nm
+                        },
+                        onSelectDay = { day ->
+                            selYear = calYear
+                            selMonth = calMonth
+                            selDay = day
+                        }
+                    )
                 }
 
                 // Actions
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         color = c.surfaceSecondary,
                         border = BorderStroke(1.dp, c.borderPrimary),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable(onClick = onDismiss)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -267,13 +268,172 @@ fun LedgeKitDatePickerDialog(
                     }
                     Button(
                         onClick = { onSelectDate(selYear, selMonth + 1, selDay) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = c.actionPrimary),
                         modifier = Modifier
                             .weight(1.2f)
-                            .height(44.dp)
+                            .height(40.dp)
                     ) {
                         Text("Set Date", color = CoreColors.Grayscale00, fontSize = LedgeKitTextStyles.Body6.fontSize, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarMonthJumpGrid(
+    activeMonth: Int,
+    onPickMonth: (Int) -> Unit
+) {
+    val c = LedgeKitDesign.colors
+    val shortMonths = remember { DateFormatSymbols(Locale.US).shortMonths.take(MONTHS_IN_YEAR) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (row in 0 until MONTHS_IN_YEAR / MONTH_JUMP_COLUMNS) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                for (col in 0 until MONTH_JUMP_COLUMNS) {
+                    val mIdx = row * MONTH_JUMP_COLUMNS + col
+                    val isActive = mIdx == activeMonth
+                    Surface(
+                        shape = RoundedCornerShape(9.dp),
+                        color = if (isActive) c.actionPrimary else c.surfaceSecondary,
+                        border = BorderStroke(1.dp, if (isActive) c.actionPrimary else c.borderPrimary),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .clickable { onPickMonth(mIdx) }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = shortMonths[mIdx],
+                                color = if (isActive) CoreColors.Grayscale00 else c.textPrimary,
+                                fontSize = LedgeKitTextStyles.Caption3.fontSize,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CalendarSwipeableMonthGrid(
+    calYear: Int,
+    calMonth: Int,
+    selYear: Int,
+    selMonth: Int,
+    selDay: Int,
+    today: Calendar,
+    onSwipeMonth: (Int) -> Unit,
+    onSelectDay: (Int) -> Unit
+) {
+    val c = LedgeKitDesign.colors
+    val monthCal = remember(calYear, calMonth) {
+        Calendar.getInstance().apply {
+            set(Calendar.YEAR, calYear)
+            set(Calendar.MONTH, calMonth)
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+    }
+    val firstDowOffset = monthCal.get(Calendar.DAY_OF_WEEK) - 1
+    val daysInMonth = monthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
+    val totalCells = firstDowOffset + daysInMonth
+    val rows = (totalCells + 6) / 7
+
+    var dragOffsetX by remember(calYear, calMonth) { mutableFloatStateOf(0f) }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(calYear, calMonth) {
+                var accumulatedDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { accumulatedDrag = 0f },
+                    onHorizontalDrag = { _, dragAmount ->
+                        accumulatedDrag += dragAmount
+                        dragOffsetX = accumulatedDrag.coerceIn(
+                            -CALENDAR_MAX_DRAG_PREVIEW_PX,
+                            CALENDAR_MAX_DRAG_PREVIEW_PX
+                        )
+                    },
+                    onDragCancel = { dragOffsetX = 0f },
+                    onDragEnd = {
+                        when {
+                            accumulatedDrag <= -CALENDAR_SWIPE_THRESHOLD_PX -> onSwipeMonth(1)
+                            accumulatedDrag >= CALENDAR_SWIPE_THRESHOLD_PX -> onSwipeMonth(-1)
+                        }
+                        dragOffsetX = 0f
+                    }
+                )
+            }
+            .graphicsLayer {
+                translationX = dragOffsetX * 0.45f
+            }
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            listOf("S", "M", "T", "W", "T", "F", "S").forEach { d ->
+                Text(
+                    text = d,
+                    color = c.textTertiary,
+                    fontSize = LedgeKitTextStyles.Micro.fontSize,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        for (r in 0 until rows) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                for (col in 0 until 7) {
+                    val idx = r * 7 + col
+                    val dayNum = idx - firstDowOffset + 1
+                    if (dayNum in 1..daysInMonth) {
+                        val isSel = calYear == selYear && calMonth == selMonth && dayNum == selDay
+                        val isToday = calYear == today.get(Calendar.YEAR) &&
+                            calMonth == today.get(Calendar.MONTH) &&
+                            dayNum == today.get(Calendar.DAY_OF_MONTH)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isSel) c.actionPrimary else Color.Transparent)
+                                .then(
+                                    if (!isSel && isToday) {
+                                        Modifier.border(1.dp, c.actionPrimary, RoundedCornerShape(8.dp))
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .clickable { onSelectDay(dayNum) }
+                        ) {
+                            Text(
+                                text = dayNum.toString(),
+                                color = when {
+                                    isSel -> CoreColors.Grayscale00
+                                    isToday -> c.actionPrimary
+                                    else -> c.textPrimary
+                                },
+                                fontSize = LedgeKitTextStyles.Body6.fontSize,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    } else {
+                        Spacer(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                        )
                     }
                 }
             }

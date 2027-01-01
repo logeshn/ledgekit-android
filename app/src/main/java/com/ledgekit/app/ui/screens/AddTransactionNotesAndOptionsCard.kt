@@ -90,13 +90,13 @@ internal fun SegmentedOptionBar(
     val inactiveFg = if (cs.isDark) cs.textSecondary else EditSheetPalette.MutedLight
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = trackBg,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             options.forEach { (key, label) ->
                 val isSelected = key == selectedKey
@@ -107,8 +107,8 @@ internal fun SegmentedOptionBar(
                     border = if (isSelected && cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null,
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .clickable { onSelect(key) }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -162,18 +162,18 @@ internal fun AddTransactionDetailsCard(
     val softPillFg = if (cs.isDark) CoreColors.Primary200 else EditSheetPalette.CobaltDeep
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cardBg,
         border = cardBorder,
         shadowElevation = if (cs.isDark) 0.dp else 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Title field + Recent suggestion pills
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 SectionUpperLabel("Title")
                 OutlinedTextField(
                     value = title,
@@ -209,8 +209,8 @@ internal fun AddTransactionDetailsCard(
                                 shape = RoundedCornerShape(16.dp),
                                 color = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.CobaltSoftLight,
                                 modifier = Modifier
-                                    .height(32.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .height(26.dp)
+                                    .clip(RoundedCornerShape(13.dp))
                                     .clickable { onPickTitleSuggestion(sugTitle, sugCatId) }
                             ) {
                                 Box(
@@ -234,7 +234,7 @@ internal fun AddTransactionDetailsCard(
 
             // Notes or Online Order Template
             if (!isOnlineOrder) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     SectionUpperLabel("Notes")
 
                     val pipeParts = note.trim().takeIf { it.contains("|") }
@@ -278,7 +278,8 @@ internal fun AddTransactionDetailsCard(
                         value = note,
                         onValueChange = onNoteChange,
                         placeholder = { Text("Add a note", color = muted) },
-                        minLines = 3,
+                        minLines = 1,
+                        maxLines = 4,
                         textStyle = TextStyle(fontSize = LedgeKitTextStyles.Body6.fontSize, color = ink),
                         shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -361,8 +362,8 @@ internal fun AddTransactionDetailsCard(
                     color = softPillBg,
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onScanReceiptClick)
                 ) {
                     Row(
@@ -393,8 +394,8 @@ internal fun AddTransactionDetailsCard(
                         shape = RoundedCornerShape(12.dp),
                         color = if (cs.isDark) cs.surfaceSecondary else EditSheetPalette.InnerTrackLight,
                         modifier = Modifier
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .clickable { onViewReceiptClick(targetReceipt) }
                     ) {
                         Row(
@@ -417,8 +418,8 @@ internal fun AddTransactionDetailsCard(
                     color = if (isOnlineOrder) EditSheetPalette.Cobalt else softPillBg,
                     modifier = Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onToggleOnlineOrder)
                 ) {
                     Row(
@@ -486,15 +487,15 @@ internal fun AddTransactionOrganiseCard(
     var customTagInput by remember { mutableStateOf("") }
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cardBg,
         border = cardBorder,
         shadowElevation = if (cs.isDark) 0.dp else 1.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Book / Account selector
             if (wallets.isNotEmpty()) {
@@ -558,8 +559,8 @@ internal fun AddTransactionOrganiseCard(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionUpperLabel("Tags")
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     activeTags.forEach { tag ->
@@ -568,8 +569,8 @@ internal fun AddTransactionOrganiseCard(
                             color = EditSheetPalette.Cobalt.copy(alpha = if (cs.isDark) 0.28f else 0.14f),
                             border = BorderStroke(1.dp, EditSheetPalette.Cobalt.copy(alpha = 0.45f)),
                             modifier = Modifier
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable { onNoteChange(TransactionTagEngine.removeTag(note, tag)) }
                         ) {
                             Row(
@@ -598,8 +599,8 @@ internal fun AddTransactionOrganiseCard(
                             shape = RoundedCornerShape(16.dp),
                             color = softTagBg,
                             modifier = Modifier
-                                .height(34.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .height(28.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable { onNoteChange(TransactionTagEngine.appendTag(note, tag)) }
                         ) {
                             Box(
@@ -621,8 +622,8 @@ internal fun AddTransactionOrganiseCard(
                         color = Color.Transparent,
                         border = BorderStroke(1.5.dp, if (cs.isDark) cs.borderPrimary else CoreColors.Grayscale300),
                         modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(16.dp))
+                            .height(28.dp)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { showAddTagRow = !showAddTagRow }
                     ) {
                         Row(
@@ -770,12 +771,12 @@ internal fun AddTransactionMoreOptionsDrawer(
     }
     val headerLabel = if (badges.isEmpty()) "More options" else "More options · ${badges.joinToString(" · ")}"
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(36.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .clickable(onClick = onToggleMoreOptions)
         ) {
@@ -802,15 +803,15 @@ internal fun AddTransactionMoreOptionsDrawer(
 
         if (showMoreOptions) {
             Surface(
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = cardBg,
                 border = cardBorder,
                 shadowElevation = if (cs.isDark) 0.dp else 1.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Status segmented bar
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

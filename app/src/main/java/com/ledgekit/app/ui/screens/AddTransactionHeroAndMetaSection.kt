@@ -83,13 +83,13 @@ internal fun AddTransactionTopBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+            .padding(start = 6.dp, end = 8.dp, top = 4.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         IconButton(
             onClick = onBack,
-            modifier = Modifier.size(44.dp).clip(CircleShape)
+            modifier = Modifier.size(38.dp).clip(CircleShape)
         ) {
             Icon(
                 Icons.AutoMirrored.Filled.ArrowBack,
@@ -100,7 +100,7 @@ internal fun AddTransactionTopBar(
         Text(
             text = if (isEditing) "Edit transaction" else "Add transaction",
             color = ink,
-            fontSize = LedgeKitTextStyles.Title1.fontSize,
+            fontSize = LedgeKitTextStyles.Title2.fontSize,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = LedgeKitLetterSpacing.Snug,
             modifier = Modifier.weight(1f)
@@ -109,7 +109,7 @@ internal fun AddTransactionTopBar(
             isEditing && canDelete -> {
                 IconButton(
                     onClick = onRequestDelete,
-                    modifier = Modifier.size(44.dp).clip(CircleShape)
+                    modifier = Modifier.size(38.dp).clip(CircleShape)
                 ) {
                     Icon(
                         Icons.Default.DeleteOutline,
@@ -150,14 +150,14 @@ internal fun AddTransactionTypeSwitch(
     val inactiveFg = cs.textSecondary
 
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = trackBg,
         border = if (cs.isDark) BorderStroke(1.dp, cs.borderPrimary) else null,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             val incomeEnabled = FeatureFlagsStore.isIncomeTrackingEnabled(LocalContext.current)
             val tabs = buildList {
@@ -171,8 +171,8 @@ internal fun AddTransactionTypeSwitch(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(9.dp))
                         .background(if (selected) activeBg else Color.Transparent)
                         .clickable { onSelectType(typeKey) }
                 ) {
@@ -221,8 +221,8 @@ internal fun AddTransactionHeroCard(
         else -> if (cs.isDark) EditSheetPalette.ExpenseRedDark else EditSheetPalette.ExpenseRed
     }
     val amountSize = when {
-        formattedNumberOnly.length <= 6 -> LedgeKitTextStyles.Heading2.fontSize
-        formattedNumberOnly.length <= 9 -> LedgeKitTextStyles.Heading2.fontSize
+        formattedNumberOnly.length <= 6 -> LedgeKitTextStyles.Heading3.fontSize
+        formattedNumberOnly.length <= 9 -> LedgeKitTextStyles.Heading4.fontSize
         else -> LedgeKitTextStyles.Heading4.fontSize
     }
     val currencySize = when {
@@ -232,7 +232,7 @@ internal fun AddTransactionHeroCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         color = cardBg,
         border = cardBorder,
         shadowElevation = if (cs.isDark) 0.dp else 1.dp,
@@ -241,8 +241,8 @@ internal fun AddTransactionHeroCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
@@ -286,25 +286,25 @@ internal fun AddTransactionHeroCard(
 
             // Embedded Category Selector Row
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = rowBg,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .clickable(enabled = txType != TxType.TRANSFER, onClick = onTapCategory)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(9.dp))
                             .background(badgeBg)
                     ) {
                         when {
@@ -313,7 +313,7 @@ internal fun AddTransactionHeroCard(
                                 CategoryIconBadge(
                                     iconKey = selCat.iconKey,
                                     fallbackEmoji = fallbackEmoji,
-                                    size = 34.dp,
+                                    size = 26.dp,
                                     emojiFontSize = LedgeKitTextStyles.Heading5.fontSize,
                                     categoryName = selCat.name,
                                     parentName = selParentName,
@@ -349,7 +349,7 @@ internal fun AddTransactionHeroCard(
                         Text(
                             text = mainCatLabel,
                             color = ink,
-                            fontSize = LedgeKitTextStyles.Body3.fontSize,
+                            fontSize = LedgeKitTextStyles.Body6.fontSize,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -398,29 +398,29 @@ internal fun AddTransactionDateTimeRow(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             color = cardBg,
             border = cardBorder,
             shadowElevation = if (cs.isDark) 0.dp else 1.dp,
             modifier = Modifier
                 .weight(1f)
-                .height(56.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .height(42.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onOpenDatePicker)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
+                modifier = Modifier.padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Icon(
                     Icons.Default.CalendarMonth,
                     contentDescription = "Pick date",
                     tint = EditSheetPalette.Cobalt,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(17.dp)
                 )
                 Text(
                     text = dateLabel,
@@ -434,26 +434,26 @@ internal fun AddTransactionDateTimeRow(
         }
 
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(12.dp),
             color = cardBg,
             border = cardBorder,
             shadowElevation = if (cs.isDark) 0.dp else 1.dp,
             modifier = Modifier
-                .width(136.dp)
-                .height(56.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .width(122.dp)
+                .height(42.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onOpenTimePicker)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
+                modifier = Modifier.padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
                     Icons.Default.Schedule,
                     contentDescription = "Pick time",
                     tint = EditSheetPalette.Cobalt,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(17.dp)
                 )
                 Row(
                     verticalAlignment = Alignment.Bottom,

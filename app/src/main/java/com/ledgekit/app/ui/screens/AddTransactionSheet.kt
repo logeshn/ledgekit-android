@@ -466,8 +466,8 @@ fun AddTransactionSheet(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // 1. Segmented Type Switch
                     AddTransactionTypeSwitch(
@@ -594,14 +594,14 @@ fun AddTransactionSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(canvasBg)
-                        .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp)
+                        .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 10.dp)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(16.dp),
                         color = if (transferInvalid) sheetCs.surfaceSecondary else EditSheetPalette.Cobalt,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .height(46.dp)
                             .d3SpringPress(pressedScale = 0.98f) {
                                 if (!transferInvalid) {
                                     when {
