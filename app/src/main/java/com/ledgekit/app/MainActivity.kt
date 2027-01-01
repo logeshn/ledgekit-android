@@ -16,6 +16,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import com.ledgekit.app.data.DailyReminderNotificationManager
 import com.ledgekit.app.ui.navigation.LedgeKitRoute
 import com.ledgekit.app.ui.screens.Hub2027Screen
+import com.ledgekit.app.ui.screens.MemoriesScreen
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -749,6 +750,7 @@ class MainActivity : FragmentActivity() {
                                         onOpenBusinessHub = { navigateToOverlay(LedgeKitRoute.BusinessHub) },
                                         onOpenStatementImport = { navigateToOverlay(LedgeKitRoute.StatementImport) },
                                         onOpenHub2027 = { navigateToOverlay(LedgeKitRoute.Hub2027) },
+                                        onOpenMemories = { navigateToOverlay(LedgeKitRoute.Memories) },
                                         onToggleBiometricLock = { enable ->
                                             if (enable) {
                                                 if (!canUseBiometricAuth()) {
@@ -1007,6 +1009,11 @@ class MainActivity : FragmentActivity() {
                                 }
                                 composable(LedgeKitRoute.Hub2027.route) {
                                     Hub2027Screen(
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+                                composable(LedgeKitRoute.Memories.route) {
+                                    MemoriesScreen(
                                         onBack = { navController.popBackStack() }
                                     )
                                 }

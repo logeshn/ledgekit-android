@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CloudSync
@@ -62,6 +63,7 @@ import com.ledgekit.app.data.TransactionEntity
 import com.ledgekit.app.data.TxType
 import com.ledgekit.app.data.WalletEntity
 import com.ledgekit.app.ui.theme.CoreColors
+import com.ledgekit.app.ui.theme.LedgeKitCategoryColors
 import com.ledgekit.app.ui.theme.LedgeKitDesign
 import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import com.ledgekit.app.viewmodel.FinanceUiState
@@ -144,7 +146,8 @@ fun SettingsScreen(
     onOpenAskLedgeKit: () -> Unit = {},
     onOpenBusinessHub: () -> Unit = {},
     onOpenStatementImport: () -> Unit = {},
-    onOpenHub2027: () -> Unit = {}
+    onOpenHub2027: () -> Unit = {},
+    onOpenMemories: () -> Unit = {}
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var activeHubSheet by remember { mutableStateOf(MoreHubSheet.NONE) }
@@ -257,6 +260,17 @@ fun SettingsScreen(
                 subtitle = "Blind daily investment vault, 2027 resolutions scorecard & daily alerts",
                 searchKeywords = "2027 hub vault blind investment upi resolutions goals scorecard reminders notifications",
                 onClick = onOpenHub2027
+            )
+        )
+        add(
+            MoreListRowItem(
+                id = "memories",
+                icon = Icons.Default.AutoStories,
+                accentColor = LedgeKitCategoryColors.Violet,
+                title = "Memories (Movies, Places & Birthdays)",
+                subtitle = "Log movies watched, places visited, friends' birthdays & life moments",
+                searchKeywords = "memories movies places birthdays moments diary journal timeline calendar",
+                onClick = onOpenMemories
             )
         )
         add(
