@@ -56,7 +56,7 @@ jobs:
         run: ./gradlew :app:detekt --no-daemon
 
       - name: Unit tests (Direct & Play) & JaCoCo Coverage Report
-        run: ./gradlew :app:jacocoTestDebugUnitTestReport :app:testPlayDebugUnitTest --no-daemon
+        run: ./gradlew :app:jacocoTestDebugUnitTestReport :app:testPlayDebugUnitTest --no-daemon --max-workers=2
 
       - name: Report JaCoCo Unit Test Coverage
         run: |
