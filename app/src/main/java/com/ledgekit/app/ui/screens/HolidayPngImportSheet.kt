@@ -52,6 +52,7 @@ import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.ledgekit.app.data.HolidayEntry
 import com.ledgekit.app.data.HolidayStore
 import com.ledgekit.app.data.HolidayType
+import com.ledgekit.app.data.OcrPositionedLine
 import com.ledgekit.app.ui.components.LedgeKitButtonShape
 import com.ledgekit.app.ui.components.ledgeKitCheckboxColors
 import com.ledgekit.app.ui.components.ledgeKitOutlinedButtonColors
@@ -389,7 +390,24 @@ private suspend fun extractHolidaysFromImageUri(
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
             val visionText = Tasks.await(recognizer.process(image))
-            HolidayStore.parseHolidayLinesFromOcrText(visionText.text, defaultYear)
+            val positionedLines = visionText.textBlocks.flatMap { block ->
+                block.lines.mapNotNull { line ->
+                    val box = line.boundingBox ?: return@mapNotNull null
+                    OcrPositionedLine(
+                        text = line.text,
+                        left = box.left,
+                        top = box.top,
+                        right = box.right,
+                        bottom = box.bottom,
+                        angleDeg = line.angle
+                    )
+                }
+            }
+            HolidayStore.parseHolidayLinesFromPositionedOcr(
+                lines = positionedLines,
+                rawFallbackText = visionText.text,
+                defaultYear = defaultYear
+            )
         } finally {
             recognizer.close()
         }

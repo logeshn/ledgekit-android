@@ -9,6 +9,11 @@ import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 
 enum class HolidayType(val id: String, val label: String) {
     OFFICIAL("official", "Official"),
@@ -49,6 +54,32 @@ data class HolidayPlannerState(
     }
 }
 
+data class OcrPositionedLine(
+    val text: String,
+    val left: Int,
+    val top: Int,
+    val right: Int,
+    val bottom: Int,
+    val angleDeg: Float = 0f
+)
+
+private data class RotatedLine(
+    val line: OcrPositionedLine,
+    val xRot: Double,
+    val yRot: Double,
+    val height: Double
+)
+
+private class RowCluster(first: RotatedLine) {
+    val items: MutableList<RotatedLine> = mutableListOf(first)
+    var avgY: Double = first.yRot
+
+    fun add(item: RotatedLine) {
+        items.add(item)
+        avgY = items.map { it.yRot }.average()
+    }
+}
+
 object HolidayStore {
     const val PREFS_NAME = "ledgekit_holiday_planner_v1"
     private const val KEY_HOLIDAYS_JSON = "holidays_json"
@@ -62,6 +93,13 @@ object HolidayStore {
     private const val DAYS_TO_SUNDAY_FROM_THU = 3L
     private const val DAYS_BACK_TO_SATURDAY_FROM_TUE = 3L
     private const val DAYS_TO_SUNDAY_FROM_WED = 4L
+    private const val DEFAULT_LINE_HEIGHT = 24.0
+    private const val ROW_Y_TOLERANCE_RATIO = 0.68
+    private const val HORIZONTAL_OVERLAP_GUARD = 0.45
+    private const val MIN_DAY_OF_MONTH = 1
+    private const val MAX_DAY_OF_MONTH = 31
+    private const val MIN_SUPPORTED_YEAR = 2020
+    private const val MAX_SUPPORTED_YEAR = 2035
 
     private val ISO_FMT: DateTimeFormatter = DateTimeFormatter.ISO_LOCAL_DATE
     private val SHORT_DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
@@ -78,12 +116,25 @@ object HolidayStore {
         """\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:[,\s]+(20\d{2}))?\b""",
         RegexOption.IGNORE_CASE
     )
+    private val STANDALONE_MONTH_REGEX = Regex(
+        """^\s*(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val CARRY_FORWARD_DAY_REGEX = Regex(
+        """^\s*(\d{1,2})\s+(?:(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\s+)?([A-Za-z].+)$""",
+        RegexOption.IGNORE_CASE
+    )
     private val WEEKDAY_CLEANUP_REGEX = Regex(
         """(?<!good\s)(?<!palm\s)(?<!easter\s)(?<!ash\s)(?<!maundy\s)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b""",
         RegexOption.IGNORE_CASE
     )
     private val LEADING_SERIAL_REGEX = Regex("""^\s*\d{1,2}[.)]\s*""")
     private val OPTIONAL_HINT_REGEX = Regex("""\b(optional|restricted|rh|floating)\b""", RegexOption.IGNORE_CASE)
+    private val YEAR_REGEX = Regex("""\b(20[2-3]\d)\b""")
+    private val NOISE_LINE_REGEX = Regex(
+        """\b(month\s+date|bank\s+holidays|making\s+connections|citigroup|citibank|registered\s+service|human\s+resources|subject\s+to\s+change|years\s+in\s+india)\b""",
+        RegexOption.IGNORE_CASE
+    )
 
     fun loadState(context: Context): HolidayPlannerState {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -191,21 +242,111 @@ object HolidayStore {
         return map
     }
 
+    /**
+     * Reconstructs visual horizontal table rows from ML Kit bounding-boxed lines, compensating for
+     * slight camera tilt so multi-column posters (MONTH | DATE | DAY | HOLIDAY) parse row-by-row.
+     */
+    fun reconstructRowsFromOcrLines(lines: List<OcrPositionedLine>): List<String> {
+        val valid = lines.filter { it.text.isNotBlank() }
+        if (valid.isEmpty()) return emptyList()
+
+        val sortedAngles = valid.map { it.angleDeg.toDouble() }.sorted()
+        val medianAngleDeg = sortedAngles[sortedAngles.size / 2]
+        val rad = Math.toRadians(-medianAngleDeg)
+        val cosA = cos(rad)
+        val sinA = sin(rad)
+
+        val rotated = valid.map { l ->
+            val cx = (l.left + l.right) / 2.0
+            val cy = (l.top + l.bottom) / 2.0
+            val h = max(1, l.bottom - l.top).toDouble()
+            RotatedLine(
+                line = l,
+                xRot = cx * cosA - cy * sinA,
+                yRot = cx * sinA + cy * cosA,
+                height = h
+            )
+        }.sortedBy { it.yRot }
+
+        val heights = rotated.map { it.height }.sorted()
+        val medianHeight = heights[heights.size / 2].coerceAtLeast(DEFAULT_LINE_HEIGHT * 0.5)
+        val yTolerance = medianHeight * ROW_Y_TOLERANCE_RATIO
+
+        val clusters = mutableListOf<RowCluster>()
+        for (item in rotated) {
+            val target = clusters.lastOrNull { cluster ->
+                abs(item.yRot - cluster.avgY) <= yTolerance && !overlapsHorizontally(item.line, cluster.items)
+            }
+            if (target != null) {
+                target.add(item)
+            } else {
+                clusters.add(RowCluster(item))
+            }
+        }
+
+        return clusters.map { cluster ->
+            cluster.items
+                .sortedBy { it.xRot }
+                .joinToString(" ") { it.line.text.trim() }
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+        }
+    }
+
+    fun parseHolidayLinesFromPositionedOcr(
+        lines: List<OcrPositionedLine>,
+        rawFallbackText: String,
+        defaultYear: Int = LocalDate.now().year
+    ): List<HolidayEntry> {
+        val reconstructedText = reconstructRowsFromOcrLines(lines).joinToString("\n")
+        val spatialParsed = parseHolidayLinesFromOcrText(reconstructedText, defaultYear)
+        val fallbackParsed = parseHolidayLinesFromOcrText(rawFallbackText, defaultYear)
+        return if (spatialParsed.size >= fallbackParsed.size) spatialParsed else fallbackParsed
+    }
+
     fun parseHolidayLinesFromOcrText(
         rawText: String,
         defaultYear: Int = LocalDate.now().year
     ): List<HolidayEntry> {
+        val resolvedYear = detectHolidayYear(rawText, defaultYear)
         val seenDates = mutableSetOf<String>()
         val results = mutableListOf<HolidayEntry>()
+        var activeMonth: Month? = null
+
         rawText
             .lineSequence()
             .map { it.trim() }
-            .filter { it.length >= 4 }
+            .filter { it.isNotEmpty() }
             .forEach { line ->
-                val parsed = parseSingleOcrLine(line, defaultYear) ?: return@forEach
-                if (seenDates.add(parsed.dateIso)) {
-                    results.add(parsed)
+                if (NOISE_LINE_REGEX.containsMatchIn(line)) return@forEach
+
+                val monthOnly = STANDALONE_MONTH_REGEX.matchEntire(line)
+                if (monthOnly != null) {
+                    activeMonth = parseMonthToken(monthOnly.groupValues[1])
+                    return@forEach
                 }
+
+                val parsedFull = parseSingleOcrLine(line, resolvedYear)
+                if (parsedFull != null) {
+                    parseLocalDate(parsedFull.dateIso)?.let { activeMonth = it.month }
+                    if (seenDates.add(parsedFull.dateIso)) {
+                        results.add(parsedFull)
+                    }
+                    return@forEach
+                }
+
+                val currentMonth = activeMonth
+                if (currentMonth != null) {
+                    val carryEntry = parseCarryForwardDayLine(line, resolvedYear, currentMonth)
+                    if (carryEntry != null) {
+                        if (seenDates.add(carryEntry.dateIso)) {
+                            results.add(carryEntry)
+                        }
+                        return@forEach
+                    }
+                }
+
+                appendContinuationIfApplicable(results, line)
             }
         return sortHolidays(results)
     }
@@ -272,6 +413,52 @@ object HolidayStore {
             )
         }
         return arr.toString()
+    }
+
+    private fun overlapsHorizontally(candidate: OcrPositionedLine, existing: List<RotatedLine>): Boolean {
+        val candWidth = max(1, candidate.right - candidate.left).toDouble()
+        return existing.any { item ->
+            val overlap = min(candidate.right, item.line.right) - max(candidate.left, item.line.left)
+            if (overlap <= 0) return@any false
+            val itemWidth = max(1, item.line.right - item.line.left).toDouble()
+            overlap / min(candWidth, itemWidth) >= HORIZONTAL_OVERLAP_GUARD
+        }
+    }
+
+    private fun detectHolidayYear(rawText: String, fallbackYear: Int): Int {
+        val match = YEAR_REGEX.find(rawText)
+        val parsed = match?.groupValues?.get(1)?.toIntOrNull()
+        return if (parsed != null && parsed in MIN_SUPPORTED_YEAR..MAX_SUPPORTED_YEAR) parsed else fallbackYear
+    }
+
+    private fun parseCarryForwardDayLine(
+        line: String,
+        year: Int,
+        month: Month
+    ): HolidayEntry? {
+        val match = CARRY_FORWARD_DAY_REGEX.matchEntire(line) ?: return null
+        val day = match.groupValues[1].toIntOrNull() ?: return null
+        if (day !in MIN_DAY_OF_MONTH..MAX_DAY_OF_MONTH) return null
+        val date = safeLocalDate(year, month.value, day) ?: return null
+        val rawName = match.groupValues[3]
+        val isOptional = OPTIONAL_HINT_REGEX.containsMatchIn(line)
+        val cleanName = cleanHolidayName(rawName)
+        if (cleanName.length < 2) return null
+        return HolidayEntry(
+            dateIso = date.format(ISO_FMT),
+            name = cleanName,
+            type = if (isOptional) HolidayType.OPTIONAL else HolidayType.OFFICIAL
+        )
+    }
+
+    private fun appendContinuationIfApplicable(results: MutableList<HolidayEntry>, line: String) {
+        val last = results.lastOrNull() ?: return
+        val endsWithContinuation = last.name.endsWith("/") || last.name.endsWith(",")
+        if (!endsWithContinuation) return
+        if (line.firstOrNull()?.isLetter() != true) return
+        val extra = cleanHolidayName(line)
+        if (extra.length < 3) return
+        results[results.lastIndex] = last.copy(name = "${last.name} $extra")
     }
 
     private fun buildBoostForHoliday(
@@ -343,10 +530,7 @@ object HolidayStore {
         val (date, matchedRange) = matchResult
         val rawRemainder = cleanedLine.removeRange(matchedRange)
         val isOptional = OPTIONAL_HINT_REGEX.containsMatchIn(cleanedLine)
-        val cleanName = WEEKDAY_CLEANUP_REGEX.replace(rawRemainder, " ")
-            .replace(Regex("""[|•·:\-–—]+"""), " ")
-            .replace(Regex("""\s+"""), " ")
-            .trim(' ', ',', '.', '-', '(', ')')
+        val cleanName = cleanHolidayName(rawRemainder)
         if (cleanName.length < 2) return null
         return HolidayEntry(
             dateIso = date.format(ISO_FMT),
@@ -354,6 +538,13 @@ object HolidayStore {
             type = if (isOptional) HolidayType.OPTIONAL else HolidayType.OFFICIAL
         )
     }
+
+    private fun cleanHolidayName(raw: String): String =
+        WEEKDAY_CLEANUP_REGEX.replace(raw, " ")
+            .replace(Regex("""[|•·:–—]+"""), " ")
+            .replace(Regex("""\s+-\s+"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .trim(' ', ',', '.', '-', '(', ')', '*')
 
     private fun extractDateFromLine(line: String, defaultYear: Int): Pair<LocalDate, IntRange>? {
         ISO_REGEX.find(line)?.let { m ->
