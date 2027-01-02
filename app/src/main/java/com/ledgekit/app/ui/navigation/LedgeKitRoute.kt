@@ -27,7 +27,7 @@ sealed class LedgeKitRoute(
     data object DebtManager : LedgeKitRoute("debt_manager", "Debt Manager", isOverlay = true)
     data object StatementImport : LedgeKitRoute("statement_import", "Statement Importer", isOverlay = true)
     data object Hub2027 : LedgeKitRoute("hub_2027", "2027 Hub", isOverlay = true)
-    data object Memories : LedgeKitRoute("memories", "Memories", isOverlay = true)
+    data object Memories : LedgeKitRoute("memories", "Memories & Holiday Planner", isOverlay = true)
 
     companion object {
         val ALL_ROUTES: List<LedgeKitRoute> by lazy {
@@ -58,7 +58,7 @@ sealed class LedgeKitRoute(
                 lower.contains("debt") || lower.contains("loan") -> DebtManager
                 lower.contains("statement") -> StatementImport
                 lower.contains("hub_2027") || lower.contains("2027") -> Hub2027
-                lower.contains("memor") -> Memories
+                lower.contains("memor") || lower.contains("holiday") -> Memories
                 lower.contains("analytics") -> Analytics
                 lower.contains("budget") || lower.contains("goal") -> Budgets
                 lower.contains("calendar") -> Calendar

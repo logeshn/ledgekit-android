@@ -267,9 +267,9 @@ fun SettingsScreen(
                 id = "memories",
                 icon = Icons.Default.AutoStories,
                 accentColor = LedgeKitCategoryColors.Violet,
-                title = "Memories (Movies, Places & Birthdays)",
-                subtitle = "Log movies watched, places visited, friends' birthdays & life moments",
-                searchKeywords = "memories movies places birthdays moments diary journal timeline calendar",
+                title = "Memories & Holiday Planner",
+                subtitle = "Movies, places, birthdays, PNG holiday lists & smart leave boost",
+                searchKeywords = "memories movies places birthdays moments diary journal timeline calendar holiday holidays leave boost png planner",
                 onClick = onOpenMemories
             )
         )

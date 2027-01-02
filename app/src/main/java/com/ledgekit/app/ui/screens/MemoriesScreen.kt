@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ledgekit.app.data.HolidayStore
 import com.ledgekit.app.data.MemoriesStore
 import com.ledgekit.app.data.MemoryCategory
 import com.ledgekit.app.data.MemoryEntry
@@ -71,7 +72,7 @@ import com.ledgekit.app.ui.theme.LedgeKitTextStyles
 import java.time.LocalDate
 import java.time.YearMonth
 
-private enum class MemoriesViewMode { LIST, CALENDAR }
+private enum class MemoriesViewMode { LIST, CALENDAR, HOLIDAYS }
 
 private const val SWIPE_THRESHOLD_PX = 72f
 private const val MAX_SWIPE_PREVIEW_PX = 84f
@@ -87,6 +88,7 @@ fun MemoriesScreen(
     val today = remember { LocalDate.now() }
 
     var entries by remember { mutableStateOf(MemoriesStore.loadMemories(ctx)) }
+    var holidayState by remember { mutableStateOf(HolidayStore.loadState(ctx)) }
     var selectedCategory by remember { mutableStateOf<MemoryCategory?>(null) }
     var viewMode by remember { mutableStateOf(MemoriesViewMode.LIST) }
     var showSearch by remember { mutableStateOf(false) }
@@ -132,6 +134,7 @@ fun MemoriesScreen(
             )
         },
         floatingActionButton = {
+            if (viewMode != MemoriesViewMode.HOLIDAYS) {
             ExtendedFloatingActionButton(
                 onClick = {
                     editingEntry = null
@@ -151,8 +154,36 @@ fun MemoriesScreen(
                     fontSize = LedgeKitTextStyles.Body4.fontSize
                 )
             }
+            }
         }
     ) { innerPadding ->
+        if (viewMode == MemoriesViewMode.HOLIDAYS) {
+            HolidayPlannerSection(
+                plannerState = holidayState,
+                initialYear = today.year,
+                initialMonth = today.monthValue - 1,
+                initialDay = today.dayOfMonth,
+                onAddOrUpdateHoliday = { entry ->
+                    holidayState = HolidayStore.addOrUpdateHoliday(ctx, entry)
+                },
+                onImportHolidays = { imported ->
+                    holidayState = HolidayStore.importHolidays(ctx, imported)
+                },
+                onDeleteHoliday = { id ->
+                    holidayState = HolidayStore.deleteHoliday(ctx, id)
+                },
+                onSetLeaveBalance = { bal ->
+                    holidayState = HolidayStore.setLeaveBalance(ctx, bal)
+                },
+                onToggleBoost = { id ->
+                    holidayState = HolidayStore.toggleAppliedBoost(ctx, id)
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
+            return@Scaffold
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -380,14 +411,14 @@ private fun MemoriesTopHeader(
                     }
                     Column {
                         Text(
-                            text = "Memories",
+                            text = "Memories & Holiday Planner",
                             color = c.textPrimary,
                             fontSize = LedgeKitTextStyles.Title2.fontSize,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                         Text(
-                            text = "Movies · Places · Birthdays · Moments",
+                            text = "Movies · Places · Birthdays · Holidays",
                             color = c.textSecondary,
                             fontSize = LedgeKitTextStyles.MicroSm.fontSize,
                             maxLines = 1,
@@ -419,29 +450,47 @@ private fun MemoriesTopHeader(
                         }
                     }
 
-                    // List / Calendar segmented toggle
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = c.surfacePrimarySubtle,
-                        border = BorderStroke(1.dp, c.borderPrimary)
-                    ) {
-                        Row(modifier = Modifier.padding(2.dp)) {
-                            ViewModePill(
-                                label = "List",
-                                selected = viewMode == MemoriesViewMode.LIST,
-                                onClick = { onViewModeChange(MemoriesViewMode.LIST) }
-                            )
-                            ViewModePill(
-                                label = "Calendar",
-                                selected = viewMode == MemoriesViewMode.CALENDAR,
-                                onClick = { onViewModeChange(MemoriesViewMode.CALENDAR) }
-                            )
-                        }
+                }
+            }
+
+            // List / Calendar / Holidays segmented toggle
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = c.surfacePrimarySubtle,
+                border = BorderStroke(1.dp, c.borderPrimary),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        ViewModePill(
+                            label = "List",
+                            selected = viewMode == MemoriesViewMode.LIST,
+                            onClick = { onViewModeChange(MemoriesViewMode.LIST) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        ViewModePill(
+                            label = "Calendar",
+                            selected = viewMode == MemoriesViewMode.CALENDAR,
+                            onClick = { onViewModeChange(MemoriesViewMode.CALENDAR) }
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        ViewModePill(
+                            label = "Holidays",
+                            selected = viewMode == MemoriesViewMode.HOLIDAYS,
+                            onClick = { onViewModeChange(MemoriesViewMode.HOLIDAYS) }
+                        )
                     }
                 }
             }
 
-            AnimatedVisibility(visible = showSearch) {
+            AnimatedVisibility(visible = showSearch && viewMode != MemoriesViewMode.HOLIDAYS) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchChange,

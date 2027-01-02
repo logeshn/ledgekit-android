@@ -12,6 +12,7 @@ import org.json.JSONObject
 object SecondaryStoresBackupHelper {
     private const val PREFS_HUB_2027 = "ledgekit_hub_2027_v1"
     private const val PREFS_MEMORIES = MemoriesStore.PREFS_NAME
+    private const val PREFS_HOLIDAYS = HolidayStore.PREFS_NAME
     private const val PREFS_RESERVE_LAB = "ledgekit_reserve_lab_v1"
     private const val PREFS_GPS_ODOMETER = "ledgekit_gps_odometer"
     private const val PREFS_BUDGET_ENHANCEMENTS = "ledgekit_budget_enhancements"
@@ -29,6 +30,7 @@ object SecondaryStoresBackupHelper {
     val OPTIONAL_SNAPSHOT_KEYS = listOf(
         "hub2027",
         "memories",
+        "holidays",
         "reserveLab",
         "gpsOdometer",
         "budgetEnhancements",
@@ -42,6 +44,9 @@ object SecondaryStoresBackupHelper {
 
         runCatching { exportPrefsAsJson(appCtx, PREFS_MEMORIES) }
             .getOrNull()?.takeIf { it.length() > 0 }?.let { root.put("memories", it) }
+
+        runCatching { exportPrefsAsJson(appCtx, PREFS_HOLIDAYS) }
+            .getOrNull()?.takeIf { it.length() > 0 }?.let { root.put("holidays", it) }
 
         runCatching { exportPrefsAsJson(appCtx, PREFS_RESERVE_LAB) }
             .getOrNull()?.takeIf { it.length() > 0 }?.let { root.put("reserveLab", it) }
@@ -81,6 +86,11 @@ object SecondaryStoresBackupHelper {
         root.optJSONObject("memories")?.let { obj ->
             runCatching { restorePrefsFromJson(appCtx, PREFS_MEMORIES, obj) }
                 .onFailure { AppLogger.warn("Memories restore failed: ${it.message}", tag = "Restore") }
+        }
+
+        root.optJSONObject("holidays")?.let { obj ->
+            runCatching { restorePrefsFromJson(appCtx, PREFS_HOLIDAYS, obj) }
+                .onFailure { AppLogger.warn("Holidays restore failed: ${it.message}", tag = "Restore") }
         }
 
         root.optJSONObject("reserveLab")?.let { obj ->
